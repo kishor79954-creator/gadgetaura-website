@@ -24,30 +24,21 @@ function InfinitySpinner() {
           style={{
             strokeDasharray: "65",
             strokeDashoffset: "65",
-            animation: "dash-anim 2s ease-in-out infinite"
+            animation: "dash-anim 2s ease-in-out infinite",
           }}
         />
       </svg>
-      {/* Inline style for the CSS animation to offload work from main JS thread */}
       <style suppressHydrationWarning>{`
         @keyframes dash-anim {
-          0% {
-            stroke-dashoffset: 65;
-          }
-          50% {
-            stroke-dashoffset: 0;
-          }
-          100% {
-            stroke-dashoffset: -65;
-          }
+          0% { stroke-dashoffset: 65; }
+          50% { stroke-dashoffset: 0; }
+          100% { stroke-dashoffset: -65; }
         }
       `}</style>
     </div>
   )
 }
 
-
-// Create a component that specifically tracks URL changes
 function NavigationTracker({
   setGlobalLoading,
 }: {
@@ -57,12 +48,10 @@ function NavigationTracker({
   const searchParams = useSearchParams()
 
   useEffect(() => {
-    // Whenever the URL changes, it means the new page has fully mounted.
-    // Turn off the loader shortly after.
     const timeout = setTimeout(() => {
       setGlobalLoading(false)
     }, 100)
-    
+
     return () => clearTimeout(timeout)
   }, [pathname, searchParams, setGlobalLoading])
 
@@ -72,50 +61,37 @@ function NavigationTracker({
 export function PageTransitionLoader() {
   const [isGlobalLoading, setGlobalLoading] = useState(false)
 
-  // Because Next.js App Router doesn't provide a native "routeChangeStart" event,
-  // we have to patch the browser's history API to know when a push/replace happens.
   useEffect(() => {
+    let safetyTimer: ReturnType<typeof setTimeout> | null = null
+
     const handleStart = () => {
-      // Defer state update to avoid React 'useInsertionEffect must not schedule updates' error
       setTimeout(() => setGlobalLoading(true), 0)
+      if (safetyTimer) clearTimeout(safetyTimer)
+      // Failsafe so overlay can never stay stuck if navigation aborts or hits same URL
+      safetyTimer = setTimeout(() => setGlobalLoading(false), 3000)
     }
 
-    // Intercept Next.js client-side navigations (which use pushState/replaceState under the hood)
-    const originalPushState = window.history.pushState
-    const originalReplaceState = window.history.replaceState
-
-    window.history.pushState = function (...args) {
-      handleStart()
-      return originalPushState.apply(this, args)
-    }
-
-    window.history.replaceState = function (...args) {
-      handleStart()
-      return originalReplaceState.apply(this, args)
-    }
-
-    // Intercept standard link clicks meant for same-origin routing
     const handleAnchorClick = (e: MouseEvent) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
       const target = e.target as HTMLElement
       const anchor = target.closest("a")
-      
+
       if (
         anchor &&
         anchor.href &&
         anchor.target !== "_blank" &&
-        anchor.origin === window.location.origin && // Same origin
-        (!anchor.pathname.startsWith('/#') && anchor.pathname !== window.location.pathname) // Not just a hash link to the same page
+        !anchor.hasAttribute("download") &&
+        anchor.origin === window.location.origin &&
+        anchor.pathname !== window.location.pathname
       ) {
-         // The user clicked a Next.js link to a new page
-         handleStart()
+        handleStart()
       }
     }
 
     document.addEventListener("click", handleAnchorClick, true)
 
     return () => {
-      window.history.pushState = originalPushState
-      window.history.replaceState = originalReplaceState
+      if (safetyTimer) clearTimeout(safetyTimer)
       document.removeEventListener("click", handleAnchorClick, true)
     }
   }, [])
@@ -123,9 +99,7 @@ export function PageTransitionLoader() {
   return (
     <>
       <Suspense fallback={null}>
-        <NavigationTracker
-          setGlobalLoading={setGlobalLoading}
-        />
+        <NavigationTracker setGlobalLoading={setGlobalLoading} />
       </Suspense>
 
       <AnimatePresence>

@@ -13,6 +13,8 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { ArrowLeft, Trash2, Plus, X, Upload, ChevronLeft, GripVertical } from "lucide-react"
 import { ImageCropper } from "@/components/image-cropper"
+import { FilePreviewImage } from "@/components/file-preview-image"
+import { toast } from "sonner"
 
 export default function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
   // Unwrap params using React.use()
@@ -69,7 +71,7 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
         .single()
 
       if (error || !product) {
-        alert("Product not found")
+        toast.error("Product not found")
         router.push("/admin/products")
         return
       }
@@ -260,12 +262,12 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
         if (pcError) console.error("Failed to update product categories", pcError)
       }
 
-      alert("Product updated successfully!")
+      toast.success("Product updated successfully!")
       router.push("/admin/products")
 
     } catch (err: any) {
       console.error(err)
-      alert("Error updating: " + err.message)
+      toast.error("Error updating: " + err.message)
     } finally {
       setSaving(false)
     }
@@ -295,7 +297,7 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
     })
 
     if (uniqueNewFiles.length < allAdded.length) {
-      alert("Some duplicate images were automatically ignored.")
+      toast.info("Some duplicate images were automatically ignored.")
     }
 
     if (uniqueNewFiles.length > 0) {
@@ -484,7 +486,7 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
                         className={`relative group aspect-square rounded-lg overflow-hidden border-2 bg-muted cursor-move transition-all
                         ${draggedIndex === globalIdx ? 'opacity-50 border-primary' : 'border-green-500/50 hover:border-primary/50'}`}
                       >
-                        <img src={URL.createObjectURL(file)} alt="new preview" className="w-full h-full object-cover opacity-80 pointer-events-none" />
+                        <FilePreviewImage file={file} alt="new preview" className="w-full h-full object-cover opacity-80 pointer-events-none" />
                         <div className="absolute top-2 left-2 bg-black/50 text-white rounded p-1 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
                           <GripVertical className="w-4 h-4" />
                         </div>
@@ -725,8 +727,8 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
         </form>
 
         <div className="mt-8 flex justify-end gap-3 sticky bottom-4">
-          <Button variant="secondary" onClick={() => router.push("/admin/products")}>Discard</Button>
-          <Button onClick={handleUpdate} disabled={saving} className="bg-green-600 hover:bg-green-700 text-white min-w-[150px]">
+          <Button type="button" variant="secondary" onClick={() => router.push("/admin/products")}>Discard</Button>
+          <Button type="button" onClick={handleUpdate} disabled={saving} className="bg-green-600 hover:bg-green-700 text-white min-w-[150px]">
             {saving ? "Saving..." : "Update Product"}
           </Button>
         </div>

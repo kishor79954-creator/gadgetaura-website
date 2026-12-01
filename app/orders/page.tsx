@@ -7,29 +7,13 @@ import { supabase } from "@/lib/supabaseClient"
 import { PackageSearch, ShoppingBag } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
+import { formatINR, getOrderStatusMeta } from "@/lib/constants"
 
 type Order = {
   id: string
   created_at: string
   total_amount: number
   status: string
-}
-
-function statusPill(status: string) {
-  const s = (status || "pending").toLowerCase()
-  if (s === "delivered") return "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-  if (s === "shipped") return "bg-sky-500/15 text-sky-300 border border-sky-500/30"
-  if (s === "confirmed") return "bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30"
-  return "bg-yellow-500/15 text-yellow-300 border border-yellow-500/30"
-}
-
-function labelStatus(status: string) {
-  const s = (status || "pending").toLowerCase()
-  if (s === "pending") return "Order placed"
-  if (s === "confirmed") return "Confirmed"
-  if (s === "shipped") return "Shipped"
-  if (s === "delivered") return "Delivered"
-  return status
 }
 
 export default function OrdersPage() {
@@ -48,7 +32,7 @@ export default function OrdersPage() {
       const session = sessionRes.session
 
       if (!session) {
-        router.replace("/auth")
+        router.replace("/auth?redirect=/orders")
         return
       }
 
@@ -61,7 +45,6 @@ export default function OrdersPage() {
       if (!mounted) return
 
       if (error) {
-        console.log("ORDERS ERROR:", error)
         toast({
           title: "Could not load orders",
           description: error.message,
@@ -83,64 +66,75 @@ export default function OrdersPage() {
 
   if (loading) {
     return (
-      <main className="pt-40 text-center text-muted-foreground bg-background">
+      <div className="pt-20 text-center text-muted-foreground bg-background min-h-[70vh]">
         Loading your orders...
-      </main>
+      </div>
     )
   }
 
   if (orders.length === 0) {
     return (
-      <main className="pt-40 pb-24 px-6 min-h-screen flex flex-col items-center text-center bg-background text-foreground">
+      <div className="pt-16 pb-24 px-6 min-h-[70vh] flex flex-col items-center justify-center text-center bg-background text-foreground">
         <PackageSearch className="w-20 h-20 text-primary mb-6" />
         <h1 className="text-3xl font-bold mb-3">No Orders Yet</h1>
         <p className="text-muted-foreground mb-8 max-w-md">
-          You haven’t placed any orders yet. Start shopping to see your orders here.
+          You haven&apos;t placed any orders yet. Start shopping to see your orders here.
         </p>
 
-        <Link href="/shop">
-          <Button className="bg-primary text-primary-foreground px-10 py-6 uppercase tracking-widest font-bold">
+        <Link href="/products">
+          <Button className="bg-primary text-primary-foreground px-10 py-6 uppercase tracking-widest font-bold rounded-xl">
             <ShoppingBag className="mr-2 w-4 h-4" />
             Start Shopping
           </Button>
         </Link>
-      </main>
+      </div>
     )
   }
 
   return (
-    <main className="pt-32 pb-24 px-6 min-h-screen bg-background text-foreground transition-colors duration-300">
+    <div className="pt-6 pb-24 px-4 md:px-6 min-h-screen bg-background text-foreground transition-colors duration-300">
       <div className="max-w-5xl mx-auto">
-        <h1 className="text-4xl font-bold mb-10">My Orders</h1>
+        <h1 className="text-3xl md:text-4xl font-bold mb-8 font-serif">My Orders</h1>
 
-        <div className="space-y-6">
-          {orders.map((order) => (
-            <Link
-              key={order.id}
-              href={`/orders/${order.id}`}
-              className="block border border-border rounded-xl p-6 hover:border-primary transition bg-card text-card-foreground shadow-sm"
-            >
-              <div className="flex justify-between items-center gap-6">
-                <div>
-                  <p className="font-bold">Order #{order.id.slice(-8)}</p>
+        <div className="space-y-4">
+          {orders.map((order) => {
+            const meta = getOrderStatusMeta(order.status)
+            return (
+              <Link
+                key={order.id}
+                href={`/orders/${order.id}`}
+                className="block border border-border rounded-2xl p-6 hover:border-primary transition bg-card text-card-foreground shadow-sm"
+              >
+                <div className="flex justify-between items-center gap-6">
+                  <div>
+                    <p className="font-bold font-mono text-sm sm:text-base">
+                      Order #{order.id.slice(0, 8).toUpperCase()}
+                    </p>
 
-                  <p className="text-sm text-muted-foreground">
-                    {new Date(order.created_at).toLocaleDateString()}
+                    <p className="text-sm text-muted-foreground mt-0.5">
+                      {new Date(order.created_at).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </p>
+
+                    <span
+                      className={`inline-flex mt-3 px-3 py-1 text-xs font-bold rounded-full border ${meta.badgeClass}`}
+                    >
+                      {meta.label}
+                    </span>
+                  </div>
+
+                  <p className="text-lg font-bold">
+                    {formatINR(order.total_amount ?? 0)}
                   </p>
-
-                  <span className={`inline-flex mt-2 px-3 py-1 text-xs rounded-full ${statusPill(order.status)}`}>
-                    {labelStatus(order.status)}
-                  </span>
                 </div>
-
-                <p className="text-lg font-bold">
-                  ₹{Number(order.total_amount ?? 0).toLocaleString()}
-                </p>
-              </div>
-            </Link>
-          ))}
+              </Link>
+            )
+          })}
         </div>
       </div>
-    </main>
+    </div>
   )
 }

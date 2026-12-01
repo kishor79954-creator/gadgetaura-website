@@ -1,11 +1,12 @@
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
+import { isSafeRedirectPath } from '@/lib/constants'
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get('code')
-  const next = searchParams.get('next') || '/admin' // Default to admin dashboard
+  const next = isSafeRedirectPath(searchParams.get('next'), '/')
 
   if (code) {
     const cookieStore = await cookies()
@@ -22,21 +23,19 @@ export async function GET(request: Request) {
               cookiesToSet.forEach(({ name, value, options }) =>
                 cookieStore.set(name, value, options)
               )
-            } catch (error) {
-              // Ignore
+            } catch {
+              // Ignore in read-only contexts
             }
           },
         },
       }
     )
-    
-    // Explicitly exchange the OAuth code for a session token that Next.js Server can read
+
     const { error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) {
       return NextResponse.redirect(`${origin}${next}`)
     }
   }
 
-  // Fallback if there's no code or an error
   return NextResponse.redirect(`${origin}/auth?error=CodeExchangeFailed`)
 }

@@ -6,9 +6,17 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
+import { SUPPORT_EMAIL } from "@/lib/constants"
+import { toast } from "sonner"
 
 export default function ContactPage() {
-  const [formData, setFormData] = useState({ name: "", email: "", subject: "", message: "" })
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    subject: "",
+    message: "",
+    website: "", // Honeypot
+  })
   const [submitted, setSubmitted] = useState(false)
   const [loading, setLoading] = useState(false)
 
@@ -21,21 +29,24 @@ export default function ContactPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       })
+      const data = await res.json().catch(() => ({}))
       if (res.ok) {
         setSubmitted(true)
+        toast.success("Message sent! We will get back to you within 24 hours.")
       } else {
-        alert("Something went wrong. Please email us directly at customersupport@gadgetaura.in")
+        toast.error(
+          data.error || `Something went wrong. Email us at ${SUPPORT_EMAIL}`
+        )
       }
     } catch {
-      alert("Something went wrong. Please email us directly at customersupport@gadgetaura.in")
+      toast.error(`Something went wrong. Please email us at ${SUPPORT_EMAIL}`)
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <main className="min-h-screen pt-12 pb-24 px-4 md:px-6 text-foreground bg-background">
-      {/* JSON-LD for Google — phone hidden from visual display */}
+    <div className="min-h-screen pt-8 pb-24 px-4 md:px-6 text-foreground bg-background">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -44,7 +55,7 @@ export default function ContactPage() {
             "@type": "LocalBusiness",
             name: "GadgetAura",
             url: "https://www.gadgetaura.in",
-            email: "customersupport@gadgetaura.in",
+            email: SUPPORT_EMAIL,
             telephone: "+917995473593",
             address: {
               "@type": "PostalAddress",
@@ -58,32 +69,35 @@ export default function ContactPage() {
       />
 
       <div className="max-w-6xl mx-auto">
-        {/* Header */}
         <div className="text-center mb-16">
-          <p className="text-primary text-xs uppercase tracking-[0.4em] mb-3 font-bold">We're Here to Help</p>
-          <h1 className="text-5xl font-serif font-bold text-foreground mb-4">Contact Us</h1>
+          <p className="text-primary text-xs uppercase tracking-[0.4em] mb-3 font-bold">
+            We&apos;re Here to Help
+          </p>
+          <h1 className="text-4xl md:text-5xl font-serif font-bold text-foreground mb-4">
+            Contact Us
+          </h1>
           <p className="text-muted-foreground max-w-lg mx-auto text-base">
-            Have a question about your order or our products? Send us a message and we'll get back to you within 24 hours.
+            Have a question about your order or our products? Send us a message and we&apos;ll get back to you within 24 hours.
           </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-12">
-
           {/* LEFT — Info Cards */}
           <div className="lg:col-span-2 space-y-6">
-
             <div className="bg-card border border-border rounded-2xl p-6 flex items-start gap-4 hover:border-primary/30 transition-colors">
               <div className="p-3 rounded-xl bg-primary/10 text-primary flex-shrink-0">
                 <Mail className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="font-semibold text-foreground mb-1">Email Support</h3>
-                <p className="text-sm text-muted-foreground mb-2">For orders, returns &amp; general queries</p>
+                <p className="text-sm text-muted-foreground mb-2">
+                  For orders, returns &amp; general queries
+                </p>
                 <a
-                  href="mailto:customersupport@gadgetaura.in"
+                  href={`mailto:${SUPPORT_EMAIL}`}
                   className="text-primary font-medium text-sm hover:underline break-all"
                 >
-                  customersupport@gadgetaura.in
+                  {SUPPORT_EMAIL}
                 </a>
               </div>
             </div>
@@ -94,7 +108,9 @@ export default function ContactPage() {
               </div>
               <div>
                 <h3 className="font-semibold text-foreground mb-1">WhatsApp Support</h3>
-                <p className="text-sm text-muted-foreground mb-2">Quick responses on WhatsApp</p>
+                <p className="text-sm text-muted-foreground mb-2">
+                  Quick responses on WhatsApp
+                </p>
                 <a
                   href="https://wa.me/917995473593"
                   target="_blank"
@@ -112,7 +128,9 @@ export default function ContactPage() {
               </div>
               <div>
                 <h3 className="font-semibold text-foreground mb-1">Our Location</h3>
-                <p className="text-sm text-muted-foreground">Hyderabad, Telangana, India</p>
+                <p className="text-sm text-muted-foreground">
+                  Hyderabad, Telangana, India
+                </p>
               </div>
             </div>
 
@@ -123,10 +141,11 @@ export default function ContactPage() {
               <div>
                 <h3 className="font-semibold text-foreground mb-1">Support Hours</h3>
                 <p className="text-sm text-muted-foreground">Monday – Saturday</p>
-                <p className="text-sm font-medium text-foreground">10:00 AM – 7:00 PM IST</p>
+                <p className="text-sm font-medium text-foreground">
+                  10:00 AM – 7:00 PM IST
+                </p>
               </div>
             </div>
-
           </div>
 
           {/* RIGHT — Contact Form */}
@@ -137,17 +156,38 @@ export default function ContactPage() {
                   <div className="w-16 h-16 rounded-full bg-green-500/10 flex items-center justify-center mb-4">
                     <CheckCircle className="w-8 h-8 text-green-500" />
                   </div>
-                  <h2 className="text-2xl font-bold text-foreground mb-2">Message Sent!</h2>
+                  <h2 className="text-2xl font-bold text-foreground mb-2">
+                    Message Sent!
+                  </h2>
                   <p className="text-muted-foreground max-w-sm">
-                    Thank you for reaching out. We'll get back to you at <strong>{formData.email}</strong> within 24 hours.
+                    Thank you for reaching out. We&apos;ll get back to you at{" "}
+                    <strong>{formData.email}</strong> within 24 hours.
                   </p>
                 </div>
               ) : (
                 <>
-                  <h2 className="text-2xl font-bold text-foreground mb-2">Send a Message</h2>
-                  <p className="text-muted-foreground text-sm mb-8">Fill in the form below and we'll respond as soon as possible.</p>
+                  <h2 className="text-2xl font-bold text-foreground mb-2">
+                    Send a Message
+                  </h2>
+                  <p className="text-muted-foreground text-sm mb-8">
+                    Fill in the form below and we&apos;ll respond as soon as possible.
+                  </p>
 
                   <form onSubmit={handleSubmit} className="space-y-5">
+                    {/* Honeypot */}
+                    <input
+                      type="text"
+                      name="website"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={formData.website}
+                      onChange={(e) =>
+                        setFormData({ ...formData, website: e.target.value })
+                      }
+                      className="hidden"
+                      aria-hidden="true"
+                    />
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                       <div className="space-y-2">
                         <Label htmlFor="contact-name">Your Name</Label>
@@ -155,7 +195,9 @@ export default function ContactPage() {
                           id="contact-name"
                           placeholder="Rahul Sharma"
                           value={formData.name}
-                          onChange={e => setFormData({ ...formData, name: e.target.value })}
+                          onChange={(e) =>
+                            setFormData({ ...formData, name: e.target.value })
+                          }
                           required
                         />
                       </div>
@@ -166,7 +208,9 @@ export default function ContactPage() {
                           type="email"
                           placeholder="rahul@example.com"
                           value={formData.email}
-                          onChange={e => setFormData({ ...formData, email: e.target.value })}
+                          onChange={(e) =>
+                            setFormData({ ...formData, email: e.target.value })
+                          }
                           required
                         />
                       </div>
@@ -178,7 +222,9 @@ export default function ContactPage() {
                         id="contact-subject"
                         placeholder="e.g. Order status, Return request..."
                         value={formData.subject}
-                        onChange={e => setFormData({ ...formData, subject: e.target.value })}
+                        onChange={(e) =>
+                          setFormData({ ...formData, subject: e.target.value })
+                        }
                         required
                       />
                     </div>
@@ -190,7 +236,9 @@ export default function ContactPage() {
                         placeholder="Describe your issue or question in detail..."
                         className="min-h-[160px] resize-none"
                         value={formData.message}
-                        onChange={e => setFormData({ ...formData, message: e.target.value })}
+                        onChange={(e) =>
+                          setFormData({ ...formData, message: e.target.value })
+                        }
                         required
                       />
                     </div>
@@ -198,12 +246,18 @@ export default function ContactPage() {
                     <Button
                       type="submit"
                       disabled={loading}
-                      className="w-full h-12 text-base font-semibold bg-primary text-black hover:bg-primary/90 transition-all"
+                      className="w-full h-12 text-base font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-all"
                     >
                       {loading ? (
-                        <span className="flex items-center gap-2"><span className="animate-spin w-4 h-4 border-2 border-black/30 border-t-black rounded-full" />Sending...</span>
+                        <span className="flex items-center gap-2">
+                          <span className="animate-spin w-4 h-4 border-2 border-current border-t-transparent rounded-full" />
+                          Sending...
+                        </span>
                       ) : (
-                        <span className="flex items-center gap-2"><Send className="w-4 h-4" />Send Message</span>
+                        <span className="flex items-center gap-2">
+                          <Send className="w-4 h-4" />
+                          Send Message
+                        </span>
                       )}
                     </Button>
                   </form>
@@ -211,9 +265,8 @@ export default function ContactPage() {
               )}
             </div>
           </div>
-
         </div>
       </div>
-    </main>
+    </div>
   )
 }

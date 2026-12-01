@@ -7,7 +7,7 @@ export function Logo({ className }: { className?: string }) {
       <div className="relative h-12 w-12 transition-transform hover:scale-110">
         <Image src="/images/logo-removebg-preview.png" alt="Gadgetaura Logo" fill className="object-contain" priority />
       </div>
-      <span className="text-xl font-bold tracking-widest text-primary uppercase hidden sm:block">Gadgetaura</span>
+      <span className="text-xl font-bold tracking-widest text-[#D4AF37] uppercase hidden sm:block">GadgetAura</span>
     </div>
   )
 }

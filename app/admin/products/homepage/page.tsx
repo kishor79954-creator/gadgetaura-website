@@ -1,11 +1,13 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { Suspense, useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { supabase } from "@/lib/supabaseClient"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { formatINR } from "@/lib/constants"
+import { toast } from "sonner"
 
 type ProductRow = {
   id: string
@@ -15,7 +17,7 @@ type ProductRow = {
   homepageslot: number | null
 }
 
-export default function AssignHomepageSlotPage() {
+function HomepageSlotContent() {
   const router = useRouter()
   const sp = useSearchParams()
   const slot = Number(sp.get("slot") || "0")
@@ -37,6 +39,7 @@ export default function AssignHomepageSlotPage() {
       const { data, error } = await supabase
         .from("products")
         .select("id,name,price,image_url,homepageslot")
+        .neq("status", "archived")
         .order("created_at", { ascending: false })
 
       if (error) {
@@ -52,16 +55,20 @@ export default function AssignHomepageSlotPage() {
     load()
   }, [slot, router])
 
+  const currentOccupant = useMemo(
+    () => products.find((p) => p.homepageslot === slot) || null,
+    [products, slot]
+  )
+
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase()
     if (!s) return products
-    return products.filter(p => p.name.toLowerCase().includes(s))
+    return products.filter((p) => p.name.toLowerCase().includes(s))
   }, [q, products])
 
   const assign = async (productId: string) => {
     setLoading(true)
 
-    // Clear current slot occupant
     const { error: clearErr } = await supabase
       .from("products")
       .update({ homepageslot: null })
@@ -73,7 +80,6 @@ export default function AssignHomepageSlotPage() {
       return
     }
 
-    // Assign new product
     const { error: setErr } = await supabase
       .from("products")
       .update({ homepageslot: slot })
@@ -85,22 +91,58 @@ export default function AssignHomepageSlotPage() {
       return
     }
 
+    toast.success(`Assigned product to Slot #${slot}`)
     router.push("/admin/products")
   }
 
-  if (loading) return <div className="text-white p-8 lg:p-14">Loading...</div>
+  const clearSlot = async () => {
+    setLoading(true)
+    const { error: clearErr } = await supabase
+      .from("products")
+      .update({ homepageslot: null })
+      .eq("homepageslot", slot)
+
+    if (clearErr) {
+      setError(clearErr.message)
+      setLoading(false)
+      return
+    }
+
+    toast.success(`Cleared Slot #${slot}`)
+    router.push("/admin/products")
+  }
+
+  if (loading) {
+    return (
+      <div className="text-muted-foreground p-8 lg:p-14">Loading products...</div>
+    )
+  }
 
   return (
-    <div className="text-white p-8 lg:p-14">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">Assign Homepage Slot #{slot}</h1>
-        <Button asChild variant="secondary">
-          <Link href="/admin/products">← Back</Link>
-        </Button>
+    <div className="text-foreground p-6 md:p-8 lg:p-10 max-w-4xl">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div>
+          <h1 className="text-2xl font-bold">Assign Homepage Slot #{slot}</h1>
+          {currentOccupant && (
+            <p className="text-xs text-muted-foreground mt-1">
+              Currently assigned: <strong>{currentOccupant.name}</strong>
+            </p>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          {currentOccupant && (
+            <Button variant="outline" onClick={clearSlot} disabled={loading}>
+              Clear Slot
+            </Button>
+          )}
+          <Button asChild variant="secondary">
+            <Link href="/admin/products">← Back</Link>
+          </Button>
+        </div>
       </div>
 
       {error && (
-        <div className="mb-6 p-4 rounded-lg border border-red-500/40 bg-red-500/10 text-red-200">
+        <div className="mb-6 p-4 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive">
           {error}
         </div>
       )}
@@ -110,23 +152,32 @@ export default function AssignHomepageSlotPage() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search product by name..."
-          className="bg-[#111] border-white/10"
+          className="bg-card border-border"
         />
       </div>
 
       <div className="space-y-3 max-h-[60vh] overflow-auto">
         {filtered.map((p) => (
-          <div key={p.id} className="border border-white/10 rounded-xl p-4 flex items-center justify-between bg-black/50">
+          <div
+            key={p.id}
+            className="border border-border rounded-xl p-4 flex items-center justify-between gap-4 bg-card"
+          >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-12 h-12 rounded-lg overflow-hidden bg-white/10 shrink-0">
-                {p.image_url ? <img src={p.image_url} alt={p.name} className="w-full h-full object-cover" /> : null}
+              <div className="w-12 h-12 rounded-lg overflow-hidden bg-muted shrink-0">
+                {p.image_url ? (
+                  <img
+                    src={p.image_url}
+                    alt={p.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : null}
               </div>
               <div className="min-w-0">
                 <div className="font-semibold truncate">{p.name}</div>
-                <div className="text-xs text-gray-400">
-                  ₹{Number(p.price).toLocaleString()}
+                <div className="text-xs text-muted-foreground">
+                  {formatINR(p.price)}
                   {p.homepageslot ? (
-                    <span className="ml-2 px-2 py-0.5 bg-yellow-500/20 text-yellow-400 text-xs rounded-full">
+                    <span className="ml-2 px-2 py-0.5 bg-primary/15 text-primary font-semibold text-xs rounded-full">
                       Slot #{p.homepageslot}
                     </span>
                   ) : null}
@@ -134,18 +185,32 @@ export default function AssignHomepageSlotPage() {
               </div>
             </div>
             <Button
-              className="bg-yellow-500 hover:bg-yellow-400 text-black"
               onClick={() => assign(p.id)}
               disabled={loading}
+              className="shrink-0"
             >
               Put in Slot #{slot}
             </Button>
           </div>
         ))}
         {filtered.length === 0 && (
-          <div className="text-gray-400 p-8 text-center">No products found. Create some first!</div>
+          <div className="text-muted-foreground p-8 text-center">
+            No products found. Create some first!
+          </div>
         )}
       </div>
     </div>
+  )
+}
+
+export default function AssignHomepageSlotPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-8 text-muted-foreground">Loading slot assignment...</div>
+      }
+    >
+      <HomepageSlotContent />
+    </Suspense>
   )
 }

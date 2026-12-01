@@ -1,13 +1,13 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
+import { isAdminEmail } from '@/lib/constants'
 
-// 🔒 Absolute Admin Protection Regex
-// Add any paths that need Admin-level protection here
+// Absolute Admin Protection Regex
 const ADMIN_PATHS = /^\/admin(\/.*)?$/
 
 export async function middleware(req: NextRequest) {
-  let response = NextResponse.next({
+  const response = NextResponse.next({
     request: {
       headers: req.headers,
     },
@@ -41,33 +41,29 @@ export async function middleware(req: NextRequest) {
 
   // 1. ADMIN ROUTE PROTECTION
   if (ADMIN_PATHS.test(path)) {
-    // A. Not Logged In
     if (!user) {
       const redirectUrl = req.nextUrl.clone()
       redirectUrl.pathname = '/auth'
-      redirectUrl.searchParams.set(`redirectedFrom`, path)
+      redirectUrl.searchParams.set('redirectedFrom', path)
       return NextResponse.redirect(redirectUrl)
     }
 
-    // B. Logged in, but NOT the admin email
-    const ADMIN_EMAIL = "kishor79954@gmail.com"
-    if (user.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
-      // Return them to homepage if they have no business in admin
+    if (!isAdminEmail(user.email)) {
       const redirectUrl = req.nextUrl.clone()
       redirectUrl.pathname = '/'
       return NextResponse.redirect(redirectUrl)
     }
-    
-    // C. Approved, allow request to proceed to Next.js router
-    // Before returning, run the visitor check for admin as well (in case admin is a new visitor)
   }
 
-  // 2. Visitor Tracking
+  // 2. Visitor Tracking (skip prefetches and tolerate transient DB failures)
+  const isPrefetch =
+    req.headers.get('purpose') === 'prefetch' ||
+    req.headers.has('next-router-prefetch')
+
   const visitorCookieName = 'gadgetaura_visitor_id'
-  if (!req.cookies.has(visitorCookieName)) {
+  if (!isPrefetch && !req.cookies.has(visitorCookieName)) {
     const visitorId = crypto.randomUUID()
-    
-    // Set cookie on the response so the browser remembers them
+
     response.cookies.set(visitorCookieName, visitorId, {
       path: '/',
       maxAge: 60 * 60 * 24 * 30, // 30 Days
@@ -75,29 +71,22 @@ export async function middleware(req: NextRequest) {
       sameSite: 'lax',
     })
 
-    // Avoid logging bot traffic or prefetches by wrapping in a minimal soft check
-    // The middleware matcher already excludes _next and static assets
-    await supabase.from('visitors').insert({
-      id: visitorId,
-      path: req.nextUrl.pathname,
-      user_agent: req.headers.get('user-agent') || 'Anonymous',
-    })
+    try {
+      await supabase.from('visitors').insert({
+        id: visitorId,
+        path: req.nextUrl.pathname,
+        user_agent: req.headers.get('user-agent') || 'Anonymous',
+      })
+    } catch {
+      // Never block storefront navigation if visitor analytics fails
+    }
   }
 
-  // 3. Default pass-through
   return response
 }
 
-// Specify the paths where middleware should run (optimize performance)
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - api (API routes)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     */
     '/((?!api|_next/static|_next/image|favicon.ico).*)',
   ],
 }

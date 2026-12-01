@@ -172,8 +172,8 @@ export function VerticalImageStack({ products }: VerticalImageStackProps) {
                                     className="relative h-[420px] w-[280px] overflow-hidden rounded-3xl bg-card ring-1 ring-border/20 transition-all duration-300 dark:group-hover:shadow-[0_8px_30px_rgba(255,255,255,0.12)]"
                                     style={{
                                         boxShadow: isCurrent
-                                            ? "0 25px 50px -12px hsl(var(--foreground) / 0.15), 0 0 0 1px hsl(var(--foreground) / 0.05)"
-                                            : "0 10px 30px -10px hsl(var(--foreground) / 0.1)",
+                                            ? "0 25px 50px -12px color-mix(in oklch, var(--foreground) 15%, transparent), 0 0 0 1px color-mix(in oklch, var(--foreground) 8%, transparent)"
+                                            : "0 10px 30px -10px color-mix(in oklch, var(--foreground) 10%, transparent)",
                                     }}
                                 >
                                     {/* Card inner glow */}

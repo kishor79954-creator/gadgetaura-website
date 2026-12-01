@@ -14,6 +14,8 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Upload, X, ChevronLeft, Plus, GripVertical } from "lucide-react"
 import { ImageCropper } from "@/components/image-cropper"
+import { FilePreviewImage } from "@/components/file-preview-image"
+import { toast } from "sonner"
 
 type Category = { id: string; name: string }
 
@@ -61,7 +63,7 @@ export default function NewProductPage() {
         .order("name", { ascending: true })
 
       if (error) {
-        alert(error.message)
+        toast.error(error.message)
         setCategories([])
       } else {
         const rows = (data as Category[]) || []
@@ -107,11 +109,11 @@ export default function NewProductPage() {
     })
 
     if (uniqueNewFiles.length < allAdded.length) {
-      alert("Some duplicate images were automatically ignored.")
+      toast.info("Some duplicate images were automatically ignored.")
     }
 
     if (imageFiles.length + uniqueNewFiles.length > 10) {
-      alert("You can only have up to 10 images total. Some will be ignored.")
+      toast.warning("You can only have up to 10 images total. Some were ignored.")
     }
 
     const currentCount = imageFiles.length
@@ -176,7 +178,7 @@ export default function NewProductPage() {
   const handleCreateCategory = async () => {
     const trimmed = newCategoryName.trim()
     if (!trimmed) {
-      alert("Enter category name")
+      toast.error("Enter category name")
       return
     }
 
@@ -190,13 +192,13 @@ export default function NewProductPage() {
     setCreatingCategory(false)
 
     if (error) {
-      alert(error.message)
+      toast.error(error.message)
       return
     }
 
     const created = (data as Category[] | null)?.[0]
     if (!created) {
-      alert("Category created but could not read it back. Refresh categories.")
+      toast.warning("Category created but could not read it back. Refresh categories.")
       return
     }
 
@@ -236,12 +238,12 @@ export default function NewProductPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!name.trim()) return alert("Enter product name")
-    if (!price || Number(price) <= 0) return alert("Enter valid price")
-    if (categoryIds.length === 0) return alert("Select at least one category")
+    if (!name.trim()) return toast.error("Enter product name")
+    if (!price || Number(price) <= 0) return toast.error("Enter a valid price")
+    if (categoryIds.length === 0) return toast.error("Select at least one category")
 
-    if (imageFiles.length === 0 && !hasVariants) return alert("Please choose at least 1 image")
-    if (hasVariants && variants.length === 0) return alert("Please add at least one variant")
+    if (imageFiles.length === 0 && !hasVariants) return toast.error("Please choose at least 1 image")
+    if (hasVariants && variants.length === 0) return toast.error("Please add at least one variant")
 
     setLoading(true)
 
@@ -323,12 +325,12 @@ export default function NewProductPage() {
         await supabase.from("product_images").insert(imagesPayload)
       }
 
-      alert("Product created successfully!")
+      toast.success("Product created successfully!")
       router.push("/admin/products")
 
     } catch (err: any) {
       console.error(err)
-      alert(err.message || "Failed to create product")
+      toast.error(err.message || "Failed to create product")
     } finally {
       setLoading(false)
     }
@@ -389,9 +391,7 @@ export default function NewProductPage() {
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-                  {imageFiles.map((file, idx) => {
-                    const previewUrl = URL.createObjectURL(file)
-                    return (
+                  {imageFiles.map((file, idx) => (
                       <div
                         key={`${file.name}-${idx}`}
                         draggable
@@ -401,7 +401,7 @@ export default function NewProductPage() {
                         className={`relative group aspect-square rounded-lg overflow-hidden border-2 bg-muted transition-all cursor-move 
                           ${draggedImageIndex === idx ? 'opacity-50 border-primary' : 'border-border hover:border-primary/50'}`}
                       >
-                        <img src={previewUrl} alt="preview" className="w-full h-full object-cover pointer-events-none" />
+                        <FilePreviewImage file={file} alt="preview" className="w-full h-full object-cover pointer-events-none" />
                         <div className="absolute top-2 left-2 bg-black/50 text-white rounded p-1 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
                           <GripVertical className="w-4 h-4" />
                         </div>
@@ -419,8 +419,7 @@ export default function NewProductPage() {
                           <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[10px] py-1 text-center font-bold uppercase opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">Position {idx + 1}</div>
                         )}
                       </div>
-                    )
-                  })}
+                  ))}
 
                   {/* UPLOAD BUTTON */}
                   {imageFiles.length < 10 && (
@@ -682,8 +681,8 @@ export default function NewProductPage() {
 
           {/* Footer Actions */}
           <div className="col-span-1 lg:col-span-3 flex justify-end gap-4 mt-8">
-            <Button variant="outline" onClick={() => router.back()}>Cancel</Button>
-            <Button onClick={handleSubmit} disabled={loading} className="min-w-[150px]">
+            <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+            <Button type="submit" disabled={loading} className="min-w-[150px]">
               {loading ? "Saving..." : "Save Product"}
             </Button>
           </div>

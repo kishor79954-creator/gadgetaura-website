@@ -1,7 +1,6 @@
 "use client"
 import { supabase } from "@/lib/supabaseClient"
 import { createContext, useContext, useEffect, useState } from "react"
-import { createClient } from "@supabase/supabase-js"
 
 /* ---------------- TYPES ---------------- */
 type AuthContextType = {

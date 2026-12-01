@@ -67,8 +67,8 @@ const GlowCard: React.FC<GlowCardProps> = ({
       "--spread": spread,
       "--radius": "14",
       "--border": "3",
-      "--backdrop": "hsl(var(--card))", // Changed from solid hsl(0 0% 10% / 0.8) to use theme card variable
-      "--backup-border": "var(--border)", // Changed from var(--backdrop) to var(--border)
+      "--backdrop": "var(--card)",
+      "--backup-border": "var(--border)",
 
       "--size": "200",
       "--outer": "1",

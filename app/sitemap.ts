@@ -1,63 +1,107 @@
-import { MetadataRoute } from 'next'
+import { MetadataRoute } from "next"
+import { STORE_DOMAIN } from "@/lib/constants"
+import { createSupabasePublicClient } from "@/lib/supabaseServer"
+import { getLocalPreviewWatches } from "@/lib/localPreviewWatches"
 
-// Static sitemap - dynamic product URLs are crawled via the XML feed
-export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://www.gadgetaura.in'
+export const revalidate = 3600
 
-  return [
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const staticPages: MetadataRoute.Sitemap = [
     {
-      url: baseUrl,
+      url: STORE_DOMAIN,
       lastModified: new Date(),
-      changeFrequency: 'daily',
+      changeFrequency: "daily",
       priority: 1,
     },
     {
-      url: `${baseUrl}/products`,
+      url: `${STORE_DOMAIN}/products`,
       lastModified: new Date(),
-      changeFrequency: 'daily',
+      changeFrequency: "daily",
       priority: 0.9,
     },
     {
-      url: `${baseUrl}/about`,
+      url: `${STORE_DOMAIN}/about`,
       lastModified: new Date(),
-      changeFrequency: 'monthly',
+      changeFrequency: "monthly",
       priority: 0.8,
     },
     {
-      url: `${baseUrl}/contact`,
+      url: `${STORE_DOMAIN}/contact`,
       lastModified: new Date(),
-      changeFrequency: 'monthly',
+      changeFrequency: "monthly",
       priority: 0.8,
     },
     {
-      url: `${baseUrl}/faq`,
+      url: `${STORE_DOMAIN}/faq`,
       lastModified: new Date(),
-      changeFrequency: 'monthly',
+      changeFrequency: "monthly",
       priority: 0.6,
     },
     {
-      url: `${baseUrl}/policies/shipping`,
+      url: `${STORE_DOMAIN}/policies/shipping`,
       lastModified: new Date(),
-      changeFrequency: 'yearly',
+      changeFrequency: "yearly",
       priority: 0.5,
     },
     {
-      url: `${baseUrl}/policies/refunds`,
+      url: `${STORE_DOMAIN}/policies/refunds`,
       lastModified: new Date(),
-      changeFrequency: 'yearly',
+      changeFrequency: "yearly",
       priority: 0.5,
     },
     {
-      url: `${baseUrl}/policies/privacy`,
+      url: `${STORE_DOMAIN}/policies/privacy`,
       lastModified: new Date(),
-      changeFrequency: 'yearly',
+      changeFrequency: "yearly",
       priority: 0.4,
     },
     {
-      url: `${baseUrl}/policies/terms`,
+      url: `${STORE_DOMAIN}/policies/terms`,
       lastModified: new Date(),
-      changeFrequency: 'yearly',
+      changeFrequency: "yearly",
       priority: 0.4,
     },
   ]
+
+  try {
+    const supabase = createSupabasePublicClient()
+    const [{ data: products }, { data: categories }] = await Promise.all([
+      supabase
+        .from("products")
+        .select("id, created_at")
+        .eq("status", "active"),
+      supabase.from("categories").select("slug"),
+    ])
+
+    const categoryUrls: MetadataRoute.Sitemap = (categories || []).map((c: any) => ({
+      url: `${STORE_DOMAIN}/products/${c.slug}`,
+      lastModified: new Date(),
+      changeFrequency: "weekly",
+      priority: 0.8,
+    }))
+
+    const productUrls: MetadataRoute.Sitemap = (products || []).map((p: any) => ({
+      url: `${STORE_DOMAIN}/products/detail/${p.id}`,
+      lastModified: p.created_at ? new Date(p.created_at) : new Date(),
+      changeFrequency: "weekly",
+      priority: 0.85,
+    }))
+
+    const localWatchUrls: MetadataRoute.Sitemap = getLocalPreviewWatches().map((w) => ({
+      url: `${STORE_DOMAIN}/products/detail/${w.id}`,
+      lastModified: w.created_at ? new Date(w.created_at) : new Date(),
+      changeFrequency: "weekly",
+      priority: 0.85,
+    }))
+
+    return [...staticPages, ...categoryUrls, ...productUrls, ...localWatchUrls]
+  } catch {
+    const localWatchUrls: MetadataRoute.Sitemap = getLocalPreviewWatches().map((w) => ({
+      url: `${STORE_DOMAIN}/products/detail/${w.id}`,
+      lastModified: w.created_at ? new Date(w.created_at) : new Date(),
+      changeFrequency: "weekly",
+      priority: 0.85,
+    }))
+    return [...staticPages, ...localWatchUrls]
+  }
 }

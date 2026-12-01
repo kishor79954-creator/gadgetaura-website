@@ -86,34 +86,29 @@ export function LandingVideo() {
                         {/* TRUSTED TEXT */}
                         <div className="hidden md:block md:w-48 border-r border-white/20 pr-6 text-right">
                             <p className="text-[10px] uppercase tracking-widest font-bold text-[#D4AF37]">
-                                Trusted by Connoisseurs
+                                The GadgetAura Promise
                             </p>
                         </div>
 
-                        {/* SCROLLING BRANDS */}
+                        {/* SCROLLING GUARANTEES */}
                         <div className="w-full overflow-hidden">
                             <InfiniteSlider duration={40} gap={80}>
                                 {[
-                                    "Rolex",
-                                    "Patek Philippe",
-                                    "Audemars Piguet",
-                                    "Omega",
-                                    "Cartier",
-                                    "Fossil",
-                                    "Armani Exchange",
-                                    "Emporio Armani",
-                                    "Boat",
-                                    "JBL",
-                                    "Marshall",
-                                    "Apple",
-                                    "Samsung",
-                                    "Sony"
-                                ].map((brand) => (
+                                    "1-Year Warranty",
+                                    "Free Pan-India Shipping",
+                                    "Cash on Delivery",
+                                    "7-Day Easy Returns",
+                                    "Razorpay Secured",
+                                    "Curated Timepieces",
+                                    "Studio Audio",
+                                    "Smart Gadgets",
+                                    "Express Dispatch"
+                                ].map((item) => (
                                     <div
-                                        key={brand}
-                                        className="text-xl md:text-2xl font-serif font-bold text-white/40 uppercase tracking-[0.3em] whitespace-nowrap"
+                                        key={item}
+                                        className="text-lg md:text-xl font-serif font-bold text-white/50 uppercase tracking-[0.25em] whitespace-nowrap"
                                     >
-                                        {brand}
+                                        {item}
                                     </div>
                                 ))}
                             </InfiniteSlider>

@@ -10,8 +10,8 @@ interface GalleryProps {
 
 export default function ProductImageGallery({ images }: GalleryProps) {
   const [currentIndex, setCurrentIndex] = useState(0)
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
 
-  // Safety check: if no images, show placeholder
   if (!images || images.length === 0) {
     return (
       <div className="w-full aspect-square bg-muted rounded-xl flex items-center justify-center text-muted-foreground border border-border">
@@ -20,14 +20,12 @@ export default function ProductImageGallery({ images }: GalleryProps) {
     )
   }
 
-  const scrollContainerRef = useRef<HTMLDivElement>(null)
-
   const scrollTo = (index: number) => {
     setCurrentIndex(index)
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTo({
         left: index * scrollContainerRef.current.clientWidth,
-        behavior: "smooth"
+        behavior: "smooth",
       })
     }
   }
@@ -46,46 +44,52 @@ export default function ProductImageGallery({ images }: GalleryProps) {
     <div className="space-y-4 w-full">
       {/* MAIN LARGE IMAGE CAROUSEL */}
       <div className="relative w-full aspect-square overflow-hidden rounded-2xl border border-border bg-card group">
-        
-        {/* Scroll Container */}
-        <div 
+        <div
           ref={scrollContainerRef}
           className="flex w-full h-full overflow-x-auto snap-x snap-mandatory scrollbar-hide"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+          style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
           onScroll={(e) => {
-             const scrollLeft = e.currentTarget.scrollLeft;
-             const width = e.currentTarget.clientWidth;
-             const newIndex = Math.round(scrollLeft / width);
-             if (newIndex !== currentIndex) setCurrentIndex(newIndex);
+            const scrollLeft = e.currentTarget.scrollLeft
+            const width = e.currentTarget.clientWidth
+            if (width > 0) {
+              const newIndex = Math.round(scrollLeft / width)
+              if (newIndex !== currentIndex) setCurrentIndex(newIndex)
+            }
           }}
         >
           {images.map((img, idx) => (
-             <div key={idx} className="relative w-full h-full flex-shrink-0 snap-center">
-               <Image
-                 src={img}
-                 alt={`Product View ${idx + 1}`}
-                 fill
-                 className="object-cover"
-               />
-             </div>
+            <div key={idx} className="relative w-full h-full flex-shrink-0 snap-center">
+              <Image
+                src={img}
+                alt={`Product View ${idx + 1}`}
+                fill
+                priority={idx === 0}
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-cover"
+              />
+            </div>
           ))}
         </div>
 
-        {/* CSS rule injection to hide scrollbar explicitly on WebKit */}
-        <style dangerouslySetInnerHTML={{__html: `
-          .scrollbar-hide::-webkit-scrollbar { display: none; }
-        `}} />
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `.scrollbar-hide::-webkit-scrollbar { display: none; }`,
+          }}
+        />
 
-        {/* Navigation Arrows (Only show if >1 image) */}
         {images.length > 1 && (
           <>
             <button
+              type="button"
+              aria-label="Previous image"
               onClick={prev}
               className="absolute left-4 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-black/80 text-white p-2 rounded-full backdrop-blur-md transition-all sm:opacity-0 group-hover:opacity-100 border border-white/10"
             >
               <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
             </button>
             <button
+              type="button"
+              aria-label="Next image"
               onClick={next}
               className="absolute right-4 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-black/80 text-white p-2 rounded-full backdrop-blur-md transition-all sm:opacity-0 group-hover:opacity-100 border border-white/10"
             >
@@ -95,19 +99,27 @@ export default function ProductImageGallery({ images }: GalleryProps) {
         )}
       </div>
 
-      {/* THUMBNAILS (Click to switch) */}
+      {/* THUMBNAILS */}
       {images.length > 1 && (
-        <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-muted-foreground/20">
+        <div className="flex gap-3 overflow-x-auto pb-2">
           {images.map((img, idx) => (
             <button
+              type="button"
               key={idx}
               onClick={() => scrollTo(idx)}
-              className={`relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-lg border transition-all ${idx === currentIndex
+              className={`relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-lg border transition-all ${
+                idx === currentIndex
                   ? "border-primary ring-2 ring-primary/20 opacity-100"
                   : "border-border hover:border-primary/50 opacity-70 hover:opacity-100"
-                }`}
+              }`}
             >
-              <Image src={img} alt={`Thumbnail ${idx}`} fill className="object-cover" />
+              <Image
+                src={img}
+                alt={`Thumbnail ${idx + 1}`}
+                fill
+                sizes="80px"
+                className="object-cover"
+              />
             </button>
           ))}
         </div>

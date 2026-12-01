@@ -13,7 +13,6 @@ import {
   X,
   Heart,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import { Logo } from "./logo"
 import { useState, useEffect, memo } from "react"
 import {
@@ -28,21 +27,20 @@ import { useAuth } from "@/app/context/AuthContext"
 import { useCart } from "@/app/context/Cart-Context"
 import { useWishlist } from "@/app/context/WishlistContext"
 import { ThemeToggle } from "@/components/ui/theme-toggle"
+import { isAdminEmail } from "@/lib/constants"
 import dynamic from "next/dynamic"
 
 const SearchCommand = dynamic(
-  () => import("@/components/search-command").then(m => m.SearchCommand),
+  () => import("@/components/search-command").then((m) => m.SearchCommand),
   { ssr: false }
 )
-import Image from "next/image"
-
 
 export const Navbar = memo(function Navbar() {
   const [mounted, setMounted] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const { user, logout } = useAuth()
-  const { cartCount } = useCart()
+  const { cartCount, openCart } = useCart()
   const { wishlistCount } = useWishlist()
 
   useEffect(() => {
@@ -50,11 +48,14 @@ export const Navbar = memo(function Navbar() {
   }, [])
 
   const categories = [
-    { name: "Watches", href: "/products", desc: "Premium timepieces for every occasion." },
-    { name: "Headphones & Audio", href: "/products", desc: "Immersive sound and noise cancellation." },
-    { name: "Smart Gadgets", href: "/products", desc: "Innovative tech to simplify your life." },
-    { name: "Trending Accessories", href: "/products", desc: "Must-have items to enhance your setup." },
+    { name: "All Products", href: "/products" },
+    { name: "Watches", href: "/products?category=watches" },
+    { name: "Headphones & Audio", href: "/products?category=audio" },
+    { name: "Smart Gadgets", href: "/products?category=gadgets" },
+    { name: "Trending Accessories", href: "/products?category=accessories" },
   ]
+
+  const isAdmin = isAdminEmail(user?.email)
 
   return (
     <nav
@@ -62,23 +63,20 @@ export const Navbar = memo(function Navbar() {
         fixed top-4 left-1/2 -translate-x-1/2
         z-50 w-[95%] max-w-7xl
         rounded-2xl border border-white/10
-        bg-black/50 backdrop-blur-md text-white
+        bg-black/60 backdrop-blur-md text-white shadow-lg shadow-black/20
       "
     >
-      {/* IMPORTANT: no backdrop-blur here */}
-
       <div className="relative z-50 px-6 flex items-center justify-between h-16 pointer-events-auto">
-
         {/* LEFT */}
         <div className="flex items-center gap-8">
-          <Link href="/" aria-label="Home">
+          <Link href="/" aria-label="Home" onClick={() => setMobileMenuOpen(false)}>
             <Logo />
           </Link>
 
-          <div className="hidden md:flex gap-6">
+          <div className="hidden md:flex items-center gap-6">
             <Link
               href="/"
-              className="text-sm font-medium text-white/70 hover:text-primary transition-colors"
+              className="text-sm font-medium text-white/75 hover:text-primary transition-colors"
             >
               Home
             </Link>
@@ -86,13 +84,13 @@ export const Navbar = memo(function Navbar() {
             {mounted ? (
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  className="flex items-center gap-1 text-sm font-medium text-white/70 hover:text-primary transition-colors outline-none"
+                  className="flex items-center gap-1 text-sm font-medium text-white/75 hover:text-primary transition-colors outline-none cursor-pointer"
                 >
                   Shop <ChevronDown className="w-4 h-4" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   align="start"
-                  className="w-48 bg-white/95 backdrop-blur-sm border border-border text-black"
+                  className="w-56 bg-popover/95 backdrop-blur-sm border border-border text-popover-foreground"
                 >
                   {categories.map((cat) => (
                     <DropdownMenuItem key={cat.name} asChild>
@@ -104,15 +102,29 @@ export const Navbar = memo(function Navbar() {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <div className="flex items-center gap-1 text-sm font-medium text-white/70">
+              <div className="flex items-center gap-1 text-sm font-medium text-white/75">
                 Shop <ChevronDown className="w-4 h-4" />
               </div>
             )}
 
-            {user?.email === "admin@gadgetura.com" && (
+            <Link
+              href="/about"
+              className="text-sm font-medium text-white/75 hover:text-primary transition-colors"
+            >
+              About
+            </Link>
+
+            <Link
+              href="/contact"
+              className="text-sm font-medium text-white/75 hover:text-primary transition-colors"
+            >
+              Contact
+            </Link>
+
+            {isAdmin && (
               <Link
                 href="/admin"
-                className="text-sm font-bold text-primary"
+                className="text-sm font-bold text-[#D4AF37] hover:underline"
               >
                 Admin Console
               </Link>
@@ -125,20 +137,19 @@ export const Navbar = memo(function Navbar() {
           <SearchCommand />
           <ThemeToggle className="hidden md:flex" />
 
-
-
-          {/* ✅ CART BUTTON — GUARANTEED CLICKABLE */}
-          <Link
-            href="/cart"
-            aria-label="Cart"
+          {/* CART BUTTON (opens slide-out Cart Drawer) */}
+          <button
+            type="button"
+            onClick={openCart}
+            aria-label="Open Cart"
             className="
               relative z-50
               flex items-center justify-center
               w-10 h-10
               rounded-md
-              text-white/70 hover:text-primary
+              text-white/80 hover:text-primary
               hover:bg-white/10
-              pointer-events-auto
+              pointer-events-auto cursor-pointer transition-colors
             "
           >
             <ShoppingCart className="w-5 h-5" />
@@ -157,7 +168,7 @@ export const Navbar = memo(function Navbar() {
                 {cartCount}
               </span>
             )}
-          </Link>
+          </button>
 
           {/* PROFILE */}
           <div className="hidden md:block">
@@ -165,13 +176,14 @@ export const Navbar = memo(function Navbar() {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
+                    aria-label="Account menu"
                     className="
-                    w-10 h-10
-                    flex items-center justify-center
-                    rounded-md
-                    text-white/70 hover:text-white
-                    hover:bg-white/10
-                  "
+                      w-10 h-10
+                      flex items-center justify-center
+                      rounded-md
+                      text-white/80 hover:text-white
+                      hover:bg-white/10 cursor-pointer
+                    "
                   >
                     <User className="w-5 h-5" />
                   </button>
@@ -179,7 +191,7 @@ export const Navbar = memo(function Navbar() {
 
                 <DropdownMenuContent
                   align="end"
-                  className="w-56 bg-white/95 backdrop-blur-sm border border-border text-black"
+                  className="w-56 bg-popover/95 backdrop-blur-sm border border-border text-popover-foreground"
                 >
                   <DropdownMenuItem asChild>
                     <Link href="/wishlist" className="flex items-center justify-between w-full cursor-pointer">
@@ -194,31 +206,37 @@ export const Navbar = memo(function Navbar() {
                       )}
                     </Link>
                   </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/cart" className="flex items-center gap-2 cursor-pointer">
+                      <ShoppingCart className="w-4 h-4" />
+                      View Full Cart
+                    </Link>
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   {!user ? (
                     <DropdownMenuItem asChild>
-                      <Link href="/auth" className="flex items-center gap-2">
+                      <Link href="/auth" className="flex items-center gap-2 cursor-pointer">
                         <LogIn className="w-4 h-4" />
                         Login / Sign Up
                       </Link>
                     </DropdownMenuItem>
                   ) : (
                     <>
-                      <div className="px-2 py-1.5 text-xs text-gray-500 truncate">
+                      <div className="px-2 py-1.5 text-xs text-muted-foreground truncate">
                         {user.email}
                       </div>
 
                       <DropdownMenuSeparator />
 
                       <DropdownMenuItem asChild>
-                        <Link href="/profile" className="flex items-center gap-2">
+                        <Link href="/profile" className="flex items-center gap-2 cursor-pointer">
                           <UserCircle className="w-4 h-4" />
                           My Profile
                         </Link>
                       </DropdownMenuItem>
 
                       <DropdownMenuItem asChild>
-                        <Link href="/orders" className="flex items-center gap-2">
+                        <Link href="/orders" className="flex items-center gap-2 cursor-pointer">
                           <Package className="w-4 h-4" />
                           My Orders
                         </Link>
@@ -228,7 +246,7 @@ export const Navbar = memo(function Navbar() {
 
                       <DropdownMenuItem
                         onClick={logout}
-                        className="flex items-center gap-2 text-red-500"
+                        className="flex items-center gap-2 text-red-500 cursor-pointer"
                       >
                         <LogOut className="w-4 h-4" />
                         Logout
@@ -239,13 +257,14 @@ export const Navbar = memo(function Navbar() {
               </DropdownMenu>
             ) : (
               <button
+                aria-label="Account menu"
                 className="
-                w-10 h-10
-                flex items-center justify-center
-                rounded-md
-                text-white/70 hover:text-white
-                hover:bg-white/10
-              "
+                  w-10 h-10
+                  flex items-center justify-center
+                  rounded-md
+                  text-white/80 hover:text-white
+                  hover:bg-white/10
+                "
               >
                 <User className="w-5 h-5" />
               </button>
@@ -254,13 +273,15 @@ export const Navbar = memo(function Navbar() {
 
           {/* MOBILE MENU TOGGLE */}
           <button
+            type="button"
+            aria-label="Toggle mobile menu"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="
               md:hidden
               w-10 h-10
               flex items-center justify-center
               rounded-md
-              text-white/70 hover:text-primary
+              text-white/80 hover:text-primary
               hover:bg-white/10
             "
           >
@@ -271,39 +292,80 @@ export const Navbar = memo(function Navbar() {
 
       {/* MOBILE MENU CONTENT */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-white/10 bg-black/90 p-4 space-y-2 rounded-b-2xl backdrop-blur-md">
+        <div className="md:hidden border-t border-white/10 bg-black/95 p-4 space-y-1.5 rounded-b-2xl backdrop-blur-md">
           <Link
             href="/"
-            className="block p-3 rounded-lg text-white/70 hover:text-primary hover:bg-white/10"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block p-3 rounded-lg text-white/80 hover:text-primary hover:bg-white/10"
           >
             Home
           </Link>
+
+          <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-widest text-white/40">
+            Categories
+          </div>
+          {categories.map((cat) => (
+            <Link
+              key={cat.name}
+              href={cat.href}
+              onClick={() => setMobileMenuOpen(false)}
+              className="block px-3 py-2 rounded-lg text-sm text-white/80 hover:text-primary hover:bg-white/10"
+            >
+              {cat.name}
+            </Link>
+          ))}
+
           <Link
-            href="/products"
-            className="block p-3 rounded-lg text-white/70 hover:text-primary hover:bg-white/10"
+            href="/about"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block p-3 rounded-lg text-white/80 hover:text-primary hover:bg-white/10"
           >
-            Shop All Products
+            About Us
+          </Link>
+          <Link
+            href="/contact"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block p-3 rounded-lg text-white/80 hover:text-primary hover:bg-white/10"
+          >
+            Contact
           </Link>
 
-          {user?.email === "admin@gadgetura.com" && (
+          {isAdmin && (
             <Link
               href="/admin"
-              className="block p-3 rounded-lg text-primary font-bold"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block p-3 rounded-lg text-[#D4AF37] font-bold"
             >
               Admin Console
             </Link>
           )}
 
-          <div className="p-3 flex items-center justify-between pointer-events-auto text-white/70">
+          <div className="p-3 flex items-center justify-between pointer-events-auto text-white/80">
             <span className="text-sm font-medium">Appearance</span>
             <ThemeToggle />
           </div>
 
           <div className="pt-2 mt-2 border-t border-white/10 space-y-1">
+            <Link
+              href="/wishlist"
+              className="flex p-3 rounded-lg text-white/80 hover:text-primary hover:bg-white/10 items-center justify-between"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              <div className="flex items-center gap-2">
+                <Heart className="w-5 h-5 text-red-500" />
+                My Wishlist
+              </div>
+              {mounted && wishlistCount > 0 && (
+                <span className="bg-red-500 text-white font-bold text-[10px] w-5 h-5 rounded-full flex items-center justify-center">
+                  {wishlistCount}
+                </span>
+              )}
+            </Link>
+
             {!user ? (
               <Link
                 href="/auth"
-                className="flex p-3 rounded-lg text-white/70 hover:text-primary hover:bg-white/10 items-center gap-2"
+                className="flex p-3 rounded-lg text-white/80 hover:text-primary hover:bg-white/10 items-center gap-2"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 <LogIn className="w-5 h-5" />
@@ -316,36 +378,22 @@ export const Navbar = memo(function Navbar() {
                 </div>
                 <Link
                   href="/profile"
-                  className="flex p-3 rounded-lg text-white/70 hover:text-primary hover:bg-white/10 items-center gap-2"
+                  className="flex p-3 rounded-lg text-white/80 hover:text-primary hover:bg-white/10 items-center gap-2"
                   onClick={() => setMobileMenuOpen(false)}
                 >
                   <UserCircle className="w-5 h-5" />
                   My Profile
                 </Link>
                 <Link
-                  href="/wishlist"
-                  className="flex p-3 rounded-lg text-white/70 hover:text-primary hover:bg-white/10 items-center justify-between"
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  <div className="flex items-center gap-2">
-                    <Heart className="w-5 h-5 text-red-500" />
-                    My Wishlist
-                  </div>
-                  {mounted && wishlistCount > 0 && (
-                    <span className="bg-red-500 text-white font-bold text-[10px] w-5 h-5 rounded-full flex items-center justify-center">
-                      {wishlistCount}
-                    </span>
-                  )}
-                </Link>
-                <Link
                   href="/orders"
-                  className="flex p-3 rounded-lg text-white/70 hover:text-primary hover:bg-white/10 items-center gap-2"
+                  className="flex p-3 rounded-lg text-white/80 hover:text-primary hover:bg-white/10 items-center gap-2"
                   onClick={() => setMobileMenuOpen(false)}
                 >
                   <Package className="w-5 h-5" />
                   My Orders
                 </Link>
                 <button
+                  type="button"
                   onClick={() => {
                     logout()
                     setMobileMenuOpen(false)

@@ -1,26 +1,40 @@
+import { SUPPORT_EMAIL } from "@/lib/constants"
+
 export default function RefundPolicy() {
-    return (
-        <main className="min-h-screen pt-32 pb-24 px-4 md:px-6 text-foreground bg-background">
-            <div className="max-w-3xl mx-auto prose prose-invert">
-                <h1 className="text-4xl font-serif font-bold text-primary mb-8">Returns & Refunds Policy</h1>
+  return (
+    <div className="min-h-screen pt-8 pb-24 px-4 md:px-6 text-foreground bg-background">
+      <div className="max-w-3xl mx-auto prose dark:prose-invert">
+        <h1 className="text-4xl font-serif font-bold text-primary mb-8">
+          Returns &amp; Refunds Policy
+        </h1>
 
-                <p>Thank you for shopping at Gadgetaura. We want you to be completely satisfied with your purchase. If you are not entirely happy, we're here to help.</p>
+        <p>
+          Thank you for shopping at GadgetAura. We want you to be completely satisfied with your purchase. If something isn&apos;t right, we&apos;re here to help.
+        </p>
 
-                <h2>Returns</h2>
-                <p>You have 7 calendar days to return an item from the date you received it. To be eligible for a return, your item must be unused, in the same condition that you received it, and in the original packaging. Your item must also have the receipt or proof of purchase.</p>
+        <h2>Returns</h2>
+        <p>
+          You have 7 calendar days from the date of delivery to request a return or replacement. Items must be unused, in the same condition received, and in original packaging with proof of purchase.
+        </p>
 
-                <h2>Refunds</h2>
-                <p>Once we receive your item, we will inspect it and notify you that we have received your returned item. We will immediately notify you on the status of your refund after inspecting the item.</p>
-                <p>If your return is approved, we will initiate a refund to your credit card (or original method of payment). You will receive the credit within a certain amount of days, depending on your card issuer's policies.</p>
+        <h2>Refunds</h2>
+        <p>
+          Once we receive and inspect the returned item, we will notify you of the approval status. Approved refunds are processed back to your original payment method (or UPI/bank account for COD balances) within 5–7 business days.
+        </p>
 
-                <h2>Shipping Returns</h2>
-                <p>You will be responsible for paying for your own shipping costs for returning your item. Shipping costs are non-refundable. If you receive a refund, the cost of return shipping will be deducted from your refund.</p>
+        <h2>Shipping Returns</h2>
+        <p>
+          Return pickup or shipping instructions are provided once your request is approved. If an item arrived defective or damaged, return shipping is completely covered by GadgetAura.
+        </p>
 
-                <h2>Contact Us</h2>
-                <p>If you have any questions on how to return your item to us, please contact us at <a href="mailto:customersupport@gadgetaura.in" style={{color: 'inherit', textDecoration: 'underline'}}>customersupport@gadgetaura.in</a>.</p>
+        <h2>Contact Us</h2>
+        <p>
+          Questions about returning an item? Email us at{" "}
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+        </p>
 
-                <p className="mt-8 text-sm text-muted-foreground">Last updated: February 2026</p>
-            </div>
-        </main>
-    )
+        <p className="mt-8 text-sm text-muted-foreground">Last updated: November 2026</p>
+      </div>
+    </div>
+  )
 }

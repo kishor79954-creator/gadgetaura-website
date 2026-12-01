@@ -8,7 +8,7 @@ export const metadata = {
 
 export default function AboutPage() {
   return (
-    <main className="min-h-screen pt-12 pb-24 px-4 md:px-6 text-foreground bg-background">
+    <div className="min-h-screen pt-8 pb-24 px-4 md:px-6 text-foreground bg-background">
 
       {/* JSON-LD for this page */}
       <script
@@ -144,6 +144,6 @@ export default function AboutPage() {
         </div>
 
       </div>
-    </main>
+    </div>
   )
 }

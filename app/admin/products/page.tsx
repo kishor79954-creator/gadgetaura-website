@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { MoreHorizontal, Plus, Search, Filter, Edit, Trash2, Eye } from "lucide-react"
+import { toast } from "sonner"
 
 type CategoryRel = { name: string }
 type ProductRow = {
@@ -165,9 +166,10 @@ export default function AdminProductsPage() {
 
       if (error) throw error
 
+      toast.success("Product archived and hidden from store")
       await load()
     } catch (err: any) {
-      alert("Could not delete product: " + (err?.message || "Unknown error"))
+      toast.error("Could not archive product: " + (err?.message || "Unknown error"))
     }
   }
 
@@ -330,7 +332,7 @@ export default function AdminProductsPage() {
                                   <DropdownMenuItem onClick={() => router.push(`/admin/products/${p.id}`)}>
                                     <Edit className="mr-2 h-4 w-4" /> Edit
                                   </DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => router.push(`/product/${p.id}`)}>
+                                  <DropdownMenuItem onClick={() => router.push(`/products/detail/${p.id}`)}>
                                     <Eye className="mr-2 h-4 w-4" /> View in Store
                                   </DropdownMenuItem>
                                   <DropdownMenuSeparator />
