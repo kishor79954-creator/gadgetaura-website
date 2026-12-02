@@ -1,22 +1,17 @@
 "use client"
 
 import { useEffect, useState, useMemo, Suspense } from "react"
-import Link from "next/link"
-import Image from "next/image"
 import { useSearchParams, useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabaseClient"
 import { Input } from "@/components/ui/input"
-import { Filter, ShoppingCart, Heart, Search, X } from "lucide-react"
-import { useWishlist } from "@/app/context/WishlistContext"
-import { useCart } from "@/app/context/Cart-Context"
-import { formatINR } from "@/lib/constants"
+import { Filter, Search, X } from "lucide-react"
+import { ProductCard } from "@/components/product-card"
 import { normalizeStock } from "@/lib/pricing"
 import {
   getLocalPreviewWatches,
   getLocalWatchBrands,
   WATCHES_CATEGORY_ID,
 } from "@/lib/localPreviewWatches"
-import { toast } from "sonner"
 
 type Product = {
   id: string
@@ -50,9 +45,6 @@ function CatalogContent() {
   const searchParams = useSearchParams()
   const urlCategory = searchParams.get("category") || "all"
   const urlQuery = searchParams.get("q") || ""
-
-  const { toggleWishlist, isInWishlist } = useWishlist()
-  const { addToCart, openCart } = useCart()
 
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
@@ -467,14 +459,12 @@ function CatalogContent() {
 
         {/* Grid */}
         {loading ? (
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-7 sm:gap-x-6 sm:gap-y-10 lg:gap-8">
             {Array.from({ length: 6 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="rounded-2xl border border-border bg-card overflow-hidden animate-pulse"
-              >
-                <div className="aspect-square bg-muted" />
-                <div className="p-4 space-y-3">
+              <div key={idx} className="animate-pulse">
+                <div className="aspect-square rounded-2xl bg-muted" />
+                <div className="pt-3 space-y-2">
+                  <div className="h-3 bg-muted rounded w-1/4" />
                   <div className="h-4 bg-muted rounded w-3/4" />
                   <div className="h-5 bg-muted rounded w-1/3" />
                 </div>
@@ -497,164 +487,10 @@ function CatalogContent() {
           </div>
         ) : (
           <>
-          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
-            {paginatedProducts.map((p) => {
-              const stock = normalizeStock(p.stock)
-              const soldOut = stock === 0
-              const hasVariants = Array.isArray(p.variants) && p.variants.length > 0
-
-              const handleQuickAdd = (e: React.MouseEvent) => {
-                e.preventDefault()
-                e.stopPropagation()
-                if (soldOut) return
-                if (hasVariants) {
-                  router.push(`/products/detail/${p.id}`)
-                  return
-                }
-                addToCart(p)
-                toast.success(`${p.name} added to cart`, {
-                  action: { label: "View Cart", onClick: openCart },
-                })
-              }
-
-              return (
-                <div key={p.id} className="h-full">
-                  <Link
-                    href={`/products/detail/${p.id}`}
-                    className="group relative h-full flex flex-col rounded-2xl overflow-hidden cursor-pointer transition-all duration-300 md:hover:-translate-y-2 hover:shadow-2xl hover:shadow-primary/10 bg-card border border-border"
-                    style={{ touchAction: "pan-y" }}
-                  >
-                    <div className="relative w-full aspect-square flex-shrink-0">
-                      <div className="absolute top-3 left-3 z-30 flex flex-col gap-1.5 pointer-events-none">
-                        {p.is_automatic && (
-                          <span className="bg-amber-500/95 text-black text-[9px] font-bold px-2 py-0.5 rounded-sm uppercase tracking-wider shadow-sm w-max">
-                            Automatic
-                          </span>
-                        )}
-                        {p.is_trending && (
-                          <span className="bg-blue-600 text-white text-[9px] font-bold px-2 py-0.5 rounded-sm uppercase tracking-wider shadow-sm w-max">
-                            Trending 🔥
-                          </span>
-                        )}
-                        {stock > 0 && stock <= 5 && (
-                          <span className="bg-indigo-950 text-indigo-200 border border-indigo-900 text-[9px] font-bold px-2 py-0.5 rounded-sm uppercase tracking-wider shadow-sm w-max animate-pulse">
-                            Only {stock} Left!
-                          </span>
-                        )}
-                        {soldOut && (
-                          <span className="bg-neutral-700 text-white text-[9px] font-bold px-2 py-0.5 rounded-sm uppercase tracking-wider shadow-sm w-max">
-                            Sold Out
-                          </span>
-                        )}
-                      </div>
-
-                      {typeof p.image_count === "number" && p.image_count > 1 && (
-                        <div className="absolute bottom-3 left-3 z-30 pointer-events-none">
-                          <span className="bg-black/65 backdrop-blur-md text-white text-[10px] font-semibold px-2 py-0.5 rounded shadow-sm">
-                            {p.image_count} Views
-                          </span>
-                        </div>
-                      )}
-
-                      <div className="absolute bottom-3 right-3 z-30 pointer-events-none">
-                        {p.compare_at_price && p.compare_at_price > p.price && (
-                          <span className="bg-indigo-950 text-indigo-300 border border-indigo-800 text-[10px] sm:text-xs font-bold px-2 py-1 rounded shadow-md">
-                            {Math.round(((p.compare_at_price - p.price) / p.compare_at_price) * 100)}% OFF
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="absolute top-3 right-3 z-40">
-                        <button
-                          type="button"
-                          aria-label={isInWishlist(p.id) ? "Remove from wishlist" : "Add to wishlist"}
-                          onClick={(e) => {
-                            e.preventDefault()
-                            e.stopPropagation()
-                            const already = isInWishlist(p.id)
-                            toggleWishlist(p)
-                            toast.success(
-                              already
-                                ? `${p.name} removed from wishlist`
-                                : `${p.name} saved to wishlist`
-                            )
-                          }}
-                          className="bg-black/45 hover:bg-black/65 backdrop-blur-md p-2 rounded-full transition-all cursor-pointer"
-                        >
-                          <Heart
-                            className={`w-4 h-4 transition-colors ${
-                              isInWishlist(p.id)
-                                ? "fill-red-500 text-red-500"
-                                : "text-white"
-                            }`}
-                          />
-                        </button>
-                      </div>
-
-                      <div className="absolute inset-0 block overflow-hidden bg-muted border-b border-border/20 rounded-t-2xl">
-                        {p.image_url ? (
-                          <Image
-                            src={p.image_url}
-                            alt={p.name}
-                            fill
-                            sizes="(max-width: 768px) 50vw, 33vw"
-                            className="object-cover group-hover:scale-105 transition-transform duration-700 pointer-events-none"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-muted-foreground/50 bg-muted">
-                            No Image
-                          </div>
-                        )}
-                        {soldOut && (
-                          <div className="absolute inset-0 bg-background/50 backdrop-blur-[2px] z-10 pointer-events-none" />
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex-1 p-3 sm:p-4 w-full flex flex-col justify-between transition-colors rounded-b-2xl bg-card relative z-20">
-                      <div className="mb-2">
-                        <h3 className="text-[14px] sm:text-[16px] font-bold transition-colors line-clamp-1 leading-tight tracking-tight text-left text-card-foreground group-hover:text-primary">
-                          {p.name}
-                        </h3>
-                      </div>
-
-                      <div className="flex items-center justify-between w-full mt-auto">
-                        <div className="flex flex-col text-left pointer-events-none">
-                          {p.compare_at_price && p.compare_at_price > p.price && (
-                            <span className="text-[11px] sm:text-xs text-muted-foreground line-through font-medium leading-none mb-1">
-                              {formatINR(p.compare_at_price)}
-                            </span>
-                          )}
-                          <span className="text-sm sm:text-lg font-bold leading-none text-card-foreground">
-                            {formatINR(p.price)}
-                          </span>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={handleQuickAdd}
-                          disabled={soldOut}
-                          className={`flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all shadow-sm z-40 relative ${
-                            soldOut
-                              ? "bg-muted text-muted-foreground cursor-not-allowed"
-                              : "bg-primary text-primary-foreground hover:opacity-90 hover:scale-105 active:scale-95 cursor-pointer"
-                          }`}
-                          title={
-                            soldOut
-                              ? "Sold Out"
-                              : hasVariants
-                              ? "Choose Options"
-                              : "Quick Add to Cart"
-                          }
-                        >
-                          <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5" />
-                        </button>
-                      </div>
-                    </div>
-                  </Link>
-                </div>
-              )
-            })}
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-7 sm:gap-x-6 sm:gap-y-10 lg:gap-8">
+            {paginatedProducts.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
           </div>
 
           {displayProducts.length > paginatedProducts.length && (

@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import Image from "next/image"
+import { ProductCard } from "@/components/product-card"
 import { useRouter } from "next/navigation"
 import {
   ShoppingCart,
@@ -493,37 +493,14 @@ export default function ProductDetailClient({
               </Link>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-7 sm:gap-6">
               {relatedProducts.map((rel) => (
-                <Link
+                <ProductCard
                   key={rel.id}
-                  href={`/products/detail/${rel.id}`}
-                  className="group rounded-2xl border border-border bg-card overflow-hidden hover:border-primary/40 transition-all hover:-translate-y-1 flex flex-col"
-                >
-                  <div className="relative aspect-square bg-muted overflow-hidden">
-                    {rel.image_url ? (
-                      <Image
-                        src={rel.image_url}
-                        alt={rel.name}
-                        fill
-                        sizes="(max-width: 768px) 50vw, 25vw"
-                        className="object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">
-                        No Image
-                      </div>
-                    )}
-                  </div>
-                  <div className="p-4">
-                    <h3 className="font-bold text-sm line-clamp-1 group-hover:text-primary transition-colors">
-                      {rel.name}
-                    </h3>
-                    <p className="text-sm font-semibold text-muted-foreground mt-1">
-                      {formatINR(rel.price)}
-                    </p>
-                  </div>
-                </Link>
+                  product={rel}
+                  brandFallback={category?.name}
+                  imageSizes="(max-width: 768px) 50vw, 25vw"
+                />
               ))}
             </div>
           </section>

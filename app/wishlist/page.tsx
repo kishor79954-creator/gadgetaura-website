@@ -1,17 +1,13 @@
 "use client"
 
 import { useWishlist } from "@/app/context/WishlistContext"
-import { useCart } from "@/app/context/Cart-Context"
 import { Button } from "@/components/ui/button"
-import { HeartCrack, ShoppingCart, ArrowLeft } from "lucide-react"
+import { ProductCard } from "@/components/product-card"
+import { HeartCrack, ArrowLeft } from "lucide-react"
 import Link from "next/link"
-import Image from "next/image"
-import { formatINR } from "@/lib/constants"
-import { toast } from "sonner"
 
 export default function WishlistPage() {
-  const { items, removeFromWishlist } = useWishlist()
-  const { addToCart, openCart } = useCart()
+  const { items } = useWishlist()
 
   return (
     <div className="min-h-screen pt-6 pb-24 px-4 md:px-6 text-foreground bg-background transition-colors duration-300">
@@ -45,65 +41,14 @@ export default function WishlistPage() {
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-7 sm:gap-6">
             {items.map((item) => (
-              <div
+              <ProductCard
                 key={item.id}
-                className="group bg-card rounded-2xl border border-border overflow-hidden hover:border-primary/50 transition-colors shadow-sm relative flex flex-col"
-              >
-                <Link
-                  href={`/products/detail/${item.id}`}
-                  className="block relative aspect-square overflow-hidden bg-muted border-b border-border"
-                >
-                  {item.image_url ? (
-                    <Image
-                      src={item.image_url}
-                      alt={item.name}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 25vw"
-                      className="object-cover group-hover:scale-105 transition-transform duration-700"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-muted-foreground/50">
-                      No Image
-                    </div>
-                  )}
-                </Link>
-
-                <div className="p-5 flex flex-col flex-grow">
-                  <Link href={`/products/detail/${item.id}`}>
-                    <h3 className="font-semibold text-lg mb-1 group-hover:text-primary transition-colors line-clamp-1">
-                      {item.name}
-                    </h3>
-                  </Link>
-                  <p className="text-muted-foreground font-medium mb-6">
-                    {formatINR(item.price)}
-                  </p>
-
-                  <div className="mt-auto grid grid-cols-[1fr_auto] gap-2">
-                    <Button
-                      className="w-full bg-primary text-primary-foreground hover:bg-primary/90 font-bold tracking-wider text-xs uppercase rounded-xl"
-                      onClick={() => {
-                        addToCart({ ...item, quantity: 1 })
-                        toast.success(`${item.name} added to cart`, {
-                          action: { label: "View Cart", onClick: openCart },
-                        })
-                      }}
-                    >
-                      <ShoppingCart className="w-4 h-4 mr-2" /> Add to Cart
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      aria-label="Remove from wishlist"
-                      onClick={() => removeFromWishlist(item.id)}
-                      className="border-destructive/20 text-destructive hover:bg-destructive/10 hover:text-destructive rounded-xl"
-                    >
-                      <HeartCrack className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
+                product={item}
+                brandFallback="Saved"
+                imageSizes="(max-width: 768px) 50vw, 25vw"
+              />
             ))}
           </div>
         )}
