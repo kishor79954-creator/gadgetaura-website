@@ -1,42 +1,35 @@
 "use client"
 
-import Link from "next/link"
-import dynamic from "next/dynamic"
-
-
-
-const HoverBorderGradient = dynamic(
-  () => import("@/components/ui/hover-border-gradient").then(m => m.HoverBorderGradient),
-  { ssr: false }
-)
+import Image from "next/image"
 
 export function InstagramReels() {
   return (
     <section className="py-24 overflow-hidden flex flex-col items-center justify-center relative">
+      {/* Ambient glow via zero-blur radial gradient (GPU friendly) */}
+      <div
+        aria-hidden="true"
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[380px] h-[380px] rounded-full pointer-events-none z-0 bg-[radial-gradient(circle,rgba(234,179,8,0.12)_0%,transparent_70%)]"
+      />
 
-
-
-      {/* ── Ambient glow behind card ── */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[320px] h-[320px] bg-yellow-500/10 blur-[110px] rounded-full pointer-events-none z-0" />
-
-      {/* ── Profile card with animated border ── */}
+      {/* Profile card with lightweight static gradient rim */}
       <div className="relative z-10 mt-12 mb-8">
-        <HoverBorderGradient
-          containerClassName="rounded-[2rem] p-0"
-          className="rounded-[2rem] p-0 bg-transparent"
-          duration={1.5}
-          as="div"
-        >
+        <div className="rounded-[2rem] p-[1px] bg-gradient-to-br from-black/15 via-[#D4AF37]/40 to-black/10 dark:from-white/25 dark:via-[#D4AF37]/40 dark:to-white/10 shadow-2xl">
           <div className="relative w-[300px]">
             {/* Overlapping Profile Image */}
             <div className="absolute -top-10 left-1/2 -translate-x-1/2 z-10 rounded-full p-1 bg-card">
               <div className="w-20 h-20 rounded-full overflow-hidden border border-border bg-background flex items-center justify-center p-1">
-                <img src="/logo.png" alt="Gadgetaura" className="w-full h-full object-contain" />
+                <Image
+                  src="/logo.png"
+                  alt="Gadgetaura"
+                  width={80}
+                  height={80}
+                  className="w-full h-full object-contain"
+                />
               </div>
             </div>
 
             {/* Card body */}
-            <div className="bg-card rounded-[2rem] pt-14 pb-6 px-6 shadow-2xl w-full text-center relative z-0">
+            <div className="bg-card rounded-[2rem] pt-14 pb-6 px-6 w-full text-center relative z-0">
               <h2 className="text-[17px] font-bold text-card-foreground uppercase tracking-tight font-sans">
                 GADGETAURA
               </h2>
@@ -60,7 +53,7 @@ export function InstagramReels() {
               </a>
             </div>
           </div>
-        </HoverBorderGradient>
+        </div>
       </div>
     </section>
   )

@@ -83,7 +83,7 @@ export default function ProductImageGallery({ images }: GalleryProps) {
               type="button"
               aria-label="Previous image"
               onClick={prev}
-              className="absolute left-4 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-black/80 text-white p-2 rounded-full backdrop-blur-md transition-all sm:opacity-0 group-hover:opacity-100 border border-white/10"
+              className="absolute left-4 top-1/2 -translate-y-1/2 bg-black/70 hover:bg-black/85 text-white p-2 rounded-full transition-colors sm:opacity-0 group-hover:opacity-100 border border-white/10"
             >
               <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
             </button>
@@ -91,7 +91,7 @@ export default function ProductImageGallery({ images }: GalleryProps) {
               type="button"
               aria-label="Next image"
               onClick={next}
-              className="absolute right-4 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-black/80 text-white p-2 rounded-full backdrop-blur-md transition-all sm:opacity-0 group-hover:opacity-100 border border-white/10"
+              className="absolute right-4 top-1/2 -translate-y-1/2 bg-black/70 hover:bg-black/85 text-white p-2 rounded-full transition-colors sm:opacity-0 group-hover:opacity-100 border border-white/10"
             >
               <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
             </button>

@@ -1,30 +1,21 @@
 "use client"
 
 import dynamic from "next/dynamic"
-import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
 
-// ─── Heavy components: lazy-loaded so they DON'T block first paint ───────────
-
+// Lazy-loaded landing sections so heavy chunks don't block first paint
 import { LandingVideo } from "@/components/landing-video"
+import { ViewportVideo } from "@/components/ui/viewport-video"
 
 const CategorySection = dynamic(
   () => import("@/components/landing/category-section").then(m => m.CategorySection),
   { loading: () => <div className="h-40 animate-pulse bg-muted rounded-xl mx-6" /> }
 )
 
-const GlowCard = dynamic(
-  () => import("@/components/ui/spotlight-card").then(m => m.GlowCard)
-)
-
-const HoverBorderGradient = dynamic(
-  () => import("@/components/ui/hover-border-gradient").then(m => m.HoverBorderGradient)
-)
-
 const ContainerScroll = dynamic(
   () => import("@/components/ui/container-scroll-animation").then(m => m.ContainerScroll),
-  { ssr: false, loading: () => <div className="h-96 animate-pulse bg-muted rounded-2xl mx-6 mb-12" /> }
+  { loading: () => <div className="h-96 animate-pulse bg-muted rounded-2xl mx-6 mb-12" /> }
 )
 
 const InstagramReels = dynamic(
@@ -65,10 +56,6 @@ const DynamicPremiumStack = dynamic(
 export default function LandingPage() {
   return (
     <div className="min-h-screen relative">
-      {/* 🚀 Next.js natively hoists these elements to the <head> of the document immediately! */}
-      <link rel="preload" as="video" href="/landing/vid1.mp4" type="video/mp4" fetchPriority="high" />
-      <link rel="preload" as="video" href="/landing/scrollpanevideo.mp4" type="video/mp4" fetchPriority="high" />
-      
       {/* VIDEO SECTION */}
       <div className="-mt-24 md:-mt-28">
         <LandingVideo />
@@ -139,16 +126,11 @@ export default function LandingPage() {
           }
         >
           <div className="w-full h-full bg-black relative rounded-2xl overflow-hidden border border-border shadow-xl">
-            <video
-              className="w-full h-full object-cover"
-              autoPlay
-              loop
-              muted
-              playsInline
+            <ViewportVideo
+              src="/landing/scrollpanevideo.mp4"
               preload="none"
-            >
-              <source src="/landing/scrollpanevideo.mp4" type="video/mp4" />
-            </video>
+              className="w-full h-full object-cover"
+            />
 
             {/* SAFE OVERLAY */}
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />

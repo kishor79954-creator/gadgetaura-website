@@ -26,13 +26,18 @@ type Product = {
 
 export default function CategoryProductsPage() {
   const { slug } = useParams<{ slug: string }>()
+  const isWatchesSlug = slug?.toLowerCase() === "watches"
 
-  const [category, setCategory] = useState<Category | null>(null)
-  const [products, setProducts] = useState<Product[]>([])
+  const [category, setCategory] = useState<Category | null>(() =>
+    isWatchesSlug ? { id: WATCHES_CATEGORY_ID, name: "Watches", slug: "watches" } : null
+  )
+  const [products, setProducts] = useState<Product[]>(() =>
+    isWatchesSlug ? getLocalPreviewWatches(WATCHES_CATEGORY_ID) : []
+  )
   const [movementFilter, setMovementFilter] = useState<"all" | "automatic" | "quartz">("all")
   const [brandFilter, setBrandFilter] = useState<string>("all")
   const [visibleCount, setVisibleCount] = useState(24)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !isWatchesSlug)
 
   const watchBrands = useMemo(
     () => (category?.slug?.toLowerCase() === "watches" ? getLocalWatchBrands() : []),
@@ -67,7 +72,7 @@ export default function CategoryProductsPage() {
 
   useEffect(() => {
     const run = async () => {
-      setLoading(true)
+      if (!isWatchesSlug) setLoading(true)
       let cat: Category | null = null
       let rows: any[] | null = null
 

@@ -39,8 +39,8 @@ export default function TrustSection() {
       */}
       <div className="absolute inset-0 w-full h-full pointer-events-none z-0">
           
-          {/* Ambient Purple Glow (Centered Background) */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1200px] h-[1200px] bg-violet-950/20 rounded-full blur-[120px]" />
+          {/* Ambient Purple Glow (Zero-blur radial gradient) */}
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[900px] rounded-full bg-[radial-gradient(circle,rgba(59,7,100,0.22)_0%,transparent_70%)]" />
 
           {/* Sparkles */}
           {sparkles.map((star) => (
@@ -67,10 +67,8 @@ export default function TrustSection() {
           
           {/* CENTRAL LOGO AREA */}
           <div className="relative flex items-center justify-center">
-             {/* Purple Pulse */}
-             <div className="absolute inset-0 bg-purple-600/30 blur-[70px] rounded-full animate-pulse-slow" />
-             {/* Core Highlight */}
-             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 bg-violet-400/10 blur-[40px] rounded-full" />
+             {/* Purple Halo (Zero-blur radial gradient) */}
+             <div className="absolute -inset-8 rounded-full bg-[radial-gradient(circle,rgba(147,51,234,0.28)_0%,transparent_70%)]" />
              {/* Logo */}
              <div className="relative w-44 h-44 md:w-72 md:h-72 flex items-center justify-center">
                 <img 
@@ -126,17 +124,19 @@ export default function TrustSection() {
                     }}
                 >
                     <div 
-                        className="absolute top-0 left-1/2 w-16 h-16 md:w-20 md:h-20 rounded-full bg-neutral-900/90 border border-white/5 shadow-2xl overflow-visible backdrop-blur-md"
+                        className="absolute top-0 left-1/2 w-16 h-16 md:w-20 md:h-20 rounded-full bg-neutral-900/95 border border-white/10 shadow-xl overflow-visible"
                         style={{
                              transform: `translate(-50%, -50%)`, 
                              animation: 'counter-spin 40s linear infinite',
-                             boxShadow: `0 0 35px ${item.color}`
+                             boxShadow: `0 0 24px ${item.color}`
                         }}
                     >
                         <div className="w-full h-full flex items-center justify-center relative z-10">
                              <img 
                                 src={item.img} 
                                 alt={`P${item.id}`} 
+                                loading="lazy"
+                                decoding="async"
                                 className="w-full h-full object-cover p-2 rounded-full transform transition-transform hover:scale-110 duration-300"
                             />
                         </div>

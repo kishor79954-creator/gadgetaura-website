@@ -63,7 +63,7 @@ export const Navbar = memo(function Navbar() {
         fixed top-4 left-1/2 -translate-x-1/2
         z-50 w-[95%] max-w-7xl
         rounded-2xl border border-white/10
-        bg-black/60 backdrop-blur-md text-white shadow-lg shadow-black/20
+        bg-black/92 md:bg-black/70 md:backdrop-blur-md text-white shadow-lg shadow-black/20
       "
     >
       <div className="relative z-50 px-6 flex items-center justify-between h-16 pointer-events-auto">
@@ -292,7 +292,7 @@ export const Navbar = memo(function Navbar() {
 
       {/* MOBILE MENU CONTENT */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-white/10 bg-black/95 p-4 space-y-1.5 rounded-b-2xl backdrop-blur-md">
+        <div className="md:hidden border-t border-white/10 bg-black/95 p-4 space-y-1.5 rounded-b-2xl">
           <Link
             href="/"
             onClick={() => setMobileMenuOpen(false)}

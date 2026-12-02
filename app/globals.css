@@ -219,6 +219,34 @@
     }
   }
 
+  /* GPU-light offscreen layout skipping & marquee */
+  .card-lazy-visibility {
+    content-visibility: auto;
+    contain-intrinsic-size: 1px 280px;
+  }
+
+  @keyframes ga-marquee {
+    0% {
+      transform: translate3d(0, 0, 0);
+    }
+    100% {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+
+  .ga-marquee-track {
+    animation: ga-marquee var(--ga-marquee-duration, 35s) linear infinite;
+    animation-direction: var(--ga-marquee-direction, normal);
+    will-change: transform;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ga-marquee-track,
+    .watch-3d img {
+      animation: none !important;
+    }
+  }
+
   /* Smaller on very small screens */
   @media (max-width: 420px) {
     .watch-3d {

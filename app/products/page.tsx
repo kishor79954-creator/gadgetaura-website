@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useMemo, Suspense } from "react"
+import { useEffect, useRef, useState, useMemo, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabaseClient"
 import { Input } from "@/components/ui/input"
@@ -46,8 +46,12 @@ function CatalogContent() {
   const urlCategory = searchParams.get("category") || "all"
   const urlQuery = searchParams.get("q") || ""
 
-  const [products, setProducts] = useState<Product[]>([])
-  const [categories, setCategories] = useState<Category[]>([])
+  const [products, setProducts] = useState<Product[]>(() =>
+    getLocalPreviewWatches(WATCHES_CATEGORY_ID)
+  )
+  const [categories, setCategories] = useState<Category[]>(() => [
+    { id: WATCHES_CATEGORY_ID, name: "Watches", slug: "watches" },
+  ])
   const [activeCategory, setActiveCategory] = useState(urlCategory)
   const [searchQuery, setSearchQuery] = useState(urlQuery)
   const [priceRange, setPriceRange] = useState<PriceRange>("all")
@@ -57,6 +61,7 @@ function CatalogContent() {
   const [sortMethod, setSortMethod] = useState("featured")
   const [visibleCount, setVisibleCount] = useState(24)
   const [loading, setLoading] = useState(true)
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const watchBrands = useMemo(() => getLocalWatchBrands(), [])
 
@@ -280,7 +285,10 @@ function CatalogContent() {
                 onChange={(e) => {
                   const val = e.target.value
                   setSearchQuery(val)
-                  updateUrlParams(activeCategory, val)
+                  if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
+                  searchDebounceRef.current = setTimeout(() => {
+                    updateUrlParams(activeCategory, val)
+                  }, 250)
                 }}
                 placeholder="Search watches, audio, smart gadgets..."
                 className="pl-10 pr-9 h-10 rounded-full bg-background"
@@ -290,6 +298,7 @@ function CatalogContent() {
                   type="button"
                   aria-label="Clear search"
                   onClick={() => {
+                    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
                     setSearchQuery("")
                     updateUrlParams(activeCategory, "")
                   }}
@@ -458,7 +467,7 @@ function CatalogContent() {
         </div>
 
         {/* Grid */}
-        {loading ? (
+        {loading && activeCategory !== "all" && activeCategory !== "watches" ? (
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-7 sm:gap-x-6 sm:gap-y-10 lg:gap-8">
             {Array.from({ length: 6 }).map((_, idx) => (
               <div key={idx} className="animate-pulse">

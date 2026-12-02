@@ -155,6 +155,9 @@ const AnimatedSignIn: React.FC = () => {
 
   useEffect(() => {
     if (!mounted) return
+    if (window.innerWidth <= 768 || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+      return
+    }
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext("2d")
@@ -246,7 +249,7 @@ const AnimatedSignIn: React.FC = () => {
         {isDark ? <Sun className="w-6 h-6 text-yellow-500" /> : <Moon className="w-6 h-6 text-slate-700" />}
       </button>
 
-      <div className="relative z-10 w-full max-w-md bg-card/80 backdrop-blur-xl border border-border/60 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-500">
+      <div className="relative z-10 w-full max-w-md bg-card md:bg-card/85 md:backdrop-blur-xl border border-border/60 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-300">
         <div className="p-8 md:p-10">
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold mb-2 tracking-tight">

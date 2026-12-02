@@ -37,7 +37,7 @@ export function CookieConsent() {
   return (
     <div className="fixed bottom-0 left-0 right-0 z-40 p-4 pointer-events-none">
       <div className="max-w-4xl mx-auto pointer-events-auto">
-        <div className="bg-card/95 backdrop-blur-md border border-border shadow-2xl rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row gap-4 sm:items-center justify-between shadow-black/50 overflow-hidden relative">
+        <div className="bg-card md:bg-card/95 md:backdrop-blur-md border border-border shadow-2xl rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row gap-4 sm:items-center justify-between shadow-black/50 overflow-hidden relative">
           
           {/* Subtle glow effect */}
           <div className="absolute inset-0 bg-gradient-to-r from-primary/10 to-transparent pointer-events-none" />
