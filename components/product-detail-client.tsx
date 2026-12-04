@@ -14,6 +14,8 @@ import {
   CheckCircle2,
   MapPin,
   PackageCheck,
+  Tag,
+  Check,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -22,7 +24,7 @@ import ProductImageGallery from "@/components/product-image-gallery"
 import { useCart } from "@/app/context/Cart-Context"
 import { useWishlist } from "@/app/context/WishlistContext"
 import { COD_ADVANCE, DELIVERY_WINDOW_DAYS, formatINR } from "@/lib/constants"
-import { normalizeStock } from "@/lib/pricing"
+import { isWatchProduct, normalizeStock } from "@/lib/pricing"
 import { toast } from "sonner"
 
 type ProductDetailProps = {
@@ -37,8 +39,14 @@ export default function ProductDetailClient({
   relatedProducts = [],
 }: ProductDetailProps) {
   const router = useRouter()
-  const { addToCart, buyNow, openCart } = useCart()
+  const { addToCart, buyNow, openCart, promoCode, setPromoCode } = useCart()
   const { toggleWishlist, isInWishlist } = useWishlist()
+  const isWatch = isWatchProduct({
+    id: product.id,
+    name: product.name,
+    category_id: product.category_id,
+    categoryIds: product.categoryIds,
+  })
 
   const variants: any[] = Array.isArray(product.variants) ? product.variants : []
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
@@ -278,6 +286,80 @@ export default function ProductDetailClient({
               <p className="text-xs text-muted-foreground mt-1.5">
                 Inclusive of all taxes • Free Pan-India Delivery
               </p>
+
+              {isWatch && (
+                <div className="mt-4 rounded-2xl border border-emerald-700/25 bg-emerald-50/70 dark:bg-emerald-950/25 p-3.5 sm:p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#064E3B] dark:text-emerald-300">
+                      <Tag className="w-3.5 h-3.5" />
+                      Special Watch Coupons
+                    </span>
+                    <span className="text-xs font-semibold text-[#0F2A56] dark:text-sky-300">
+                      With WATCH500: {formatINR(Math.max(1, displayPrice - 500))}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {[
+                      { code: "WATCH500", title: "₹500 OFF", desc: "On 1 Watch (Quartz & Auto)" },
+                      { code: "PAIR1500", title: "₹1,500 OFF", desc: "On Any 2+ Watches" },
+                    ].map((offer) => {
+                      const applied = promoCode?.toUpperCase() === offer.code
+                      return (
+                        <button
+                          key={offer.code}
+                          type="button"
+                          onClick={() => {
+                            setPromoCode(offer.code)
+                            toast.success(
+                              offer.code === "WATCH500"
+                                ? `Coupon WATCH500 applied — ₹500 OFF will show in Cart & Checkout!`
+                                : `Coupon PAIR1500 selected — Add 2 watches to save ₹1,500 at Checkout!`
+                            )
+                          }}
+                          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition-all cursor-pointer ${
+                            applied
+                              ? "bg-[#064E3B] text-white border-[#064E3B] shadow-sm"
+                              : "bg-card hover:border-emerald-700/60 border-border text-foreground"
+                          }`}
+                        >
+                          <div>
+                            <div
+                              className={`text-xs font-extrabold ${
+                                applied ? "text-[#F5DC8B]" : "text-[#064E3B] dark:text-emerald-400"
+                              }`}
+                            >
+                              {offer.code} • {offer.title}
+                            </div>
+                            <div
+                              className={`text-[10px] ${
+                                applied ? "text-emerald-100" : "text-muted-foreground"
+                              }`}
+                            >
+                              {offer.desc}
+                            </div>
+                          </div>
+                          <span
+                            className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 ${
+                              applied
+                                ? "bg-white/20 text-white inline-flex items-center gap-1"
+                                : "bg-emerald-700 text-[#F5DC8B]"
+                            }`}
+                          >
+                            {applied ? (
+                              <>
+                                <Check className="w-3 h-3" /> Applied
+                              </>
+                            ) : (
+                              "Apply"
+                            )}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* VARIANTS */}

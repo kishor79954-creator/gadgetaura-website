@@ -43,10 +43,10 @@ export default function ProductImageGallery({ images }: GalleryProps) {
   return (
     <div className="space-y-4 w-full">
       {/* MAIN LARGE IMAGE CAROUSEL */}
-      <div className="relative w-full aspect-square overflow-hidden rounded-2xl border border-border bg-card group">
+      <div className="relative w-full aspect-square overflow-hidden rounded-2xl border border-border bg-neutral-100 dark:bg-neutral-900 group">
         <div
           ref={scrollContainerRef}
-          className="flex w-full h-full overflow-x-auto snap-x snap-mandatory scrollbar-hide"
+          className="absolute inset-0 flex overflow-x-auto snap-x snap-mandatory scrollbar-hide"
           style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
           onScroll={(e) => {
             const scrollLeft = e.currentTarget.scrollLeft

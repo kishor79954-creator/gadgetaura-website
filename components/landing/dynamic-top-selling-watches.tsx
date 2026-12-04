@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabaseClient"
 import { ProductCard, type StorefrontProduct } from "@/components/product-card"
+import { getLocalPreviewWatches } from "@/lib/localPreviewWatches"
 
 type TopSellingProduct = StorefrontProduct & {
-  homepageslot: number
+  homepageslot?: number
 }
 
 export function DynamicTopSellingWatches() {
@@ -14,14 +15,22 @@ export function DynamicTopSellingWatches() {
 
   useEffect(() => {
     const fetchTopSelling = async () => {
-      const { data, error } = await supabase
-        .from("products")
-        .select("id, name, price, compare_at_price, image_url, homepageslot, stock, variants")
-        .in("homepageslot", [5, 6, 7, 8])
-        .eq("status", "active")
-        .order("homepageslot", { ascending: true })
+      try {
+        const { data, error } = await supabase
+          .from("products")
+          .select("id, name, price, compare_at_price, image_url, homepageslot, stock, variants")
+          .in("homepageslot", [5, 6, 7, 8])
+          .eq("status", "active")
+          .order("homepageslot", { ascending: true })
 
-      if (!error) setProducts(data ?? [])
+        if (!error && data && data.length > 0) {
+          setProducts(data)
+        } else {
+          setProducts(getLocalPreviewWatches().slice(0, 4))
+        }
+      } catch {
+        setProducts(getLocalPreviewWatches().slice(0, 4))
+      }
       setLoading(false)
     }
 

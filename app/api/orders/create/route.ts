@@ -88,7 +88,7 @@ export async function POST(req: Request) {
     if (dbProductIds.length > 0) {
       const { data: products, error: prodError } = await dbClient
         .from("products")
-        .select("id, name, price, stock, status, variants, image_url")
+        .select("id, name, price, stock, status, variants, image_url, category_id")
         .in("id", dbProductIds)
 
       if (prodError || !products) {
@@ -187,7 +187,24 @@ export async function POST(req: Request) {
       })
     }
 
-    const promo = promoCodeInput ? evaluatePromoCode(promoCodeInput, subtotal) : null
+    const promo = promoCodeInput
+      ? evaluatePromoCode(
+          promoCodeInput,
+          subtotal,
+          verifiedItems.map((it) => {
+            const p: any = productMap.get(it.product_id)
+            return {
+              id: it.product_id,
+              product_id: it.product_id,
+              name: it.product_name,
+              price: it.price,
+              quantity: it.quantity,
+              category_id: p?.category_id ?? null,
+              categoryIds: p?.categoryIds ?? null,
+            }
+          })
+        )
+      : null
     if (promoCodeInput.trim() && promo && !promo.valid) {
       return NextResponse.json({ error: promo.error || "Invalid promo code" }, { status: 400 })
     }

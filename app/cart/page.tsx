@@ -14,13 +14,14 @@ import {
   ShieldCheck,
   Truck,
   X,
+  Check,
 } from "lucide-react"
 import { useCart } from "@/app/context/Cart-Context"
 import { useAuth } from "@/app/context/AuthContext"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatINR } from "@/lib/constants"
-import { evaluatePromoCode } from "@/lib/pricing"
+import { countWatchItems, evaluatePromoCode } from "@/lib/pricing"
 import { toast } from "sonner"
 
 export default function CartPage() {
@@ -36,24 +37,31 @@ export default function CartPage() {
   const router = useRouter()
   const [promoInput, setPromoInput] = useState(promoCode)
 
-  const promoResult = evaluatePromoCode(promoCode, totalPrice)
+  const { watchCount } = countWatchItems(items)
+  const promoResult = evaluatePromoCode(promoCode, totalPrice, items)
   const discount = promoResult.valid ? promoResult.discount : 0
   const finalTotal = Math.max(0, totalPrice - discount)
 
-  const handleApplyPromo = (e: React.FormEvent) => {
-    e.preventDefault()
-    const clean = promoInput.trim().toUpperCase()
+  const applyCodeDirectly = (rawCode: string) => {
+    const clean = rawCode.trim().toUpperCase()
     if (!clean) {
       setPromoCode("")
+      setPromoInput("")
       return
     }
-    const check = evaluatePromoCode(clean, totalPrice)
+    const check = evaluatePromoCode(clean, totalPrice, items)
     if (!check.valid) {
       toast.error(check.error || "Invalid promo code")
       return
     }
     setPromoCode(check.code)
-    toast.success(`Promo ${check.code} applied (-${formatINR(check.discount)})`)
+    setPromoInput(check.code)
+    toast.success(`Coupon ${check.code} applied (-${formatINR(check.discount)})`)
+  }
+
+  const handleApplyPromo = (e: React.FormEvent) => {
+    e.preventDefault()
+    applyCodeDirectly(promoInput)
   }
 
   if (items.length === 0) {
@@ -203,7 +211,7 @@ export default function CartPage() {
                   <Input
                     value={promoInput}
                     onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-                    placeholder="Try AURA5 or WELCOME100"
+                    placeholder="Try WATCH500 or PAIR1500"
                     className="h-10 bg-background uppercase"
                   />
                   {promoCode ? (
@@ -226,10 +234,52 @@ export default function CartPage() {
                     </Button>
                   )}
                 </div>
+
+                {watchCount >= 1 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => applyCodeDirectly("WATCH500")}
+                      className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${
+                        promoResult.code === "WATCH500"
+                          ? "bg-emerald-700 text-white border-emerald-700"
+                          : "bg-background text-foreground border-border hover:border-primary"
+                      }`}
+                    >
+                      {promoResult.code === "WATCH500" && <Check className="w-3 h-3" />}
+                      WATCH500 (-₹500)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyCodeDirectly("PAIR1500")}
+                      className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${
+                        promoResult.code === "PAIR1500"
+                          ? "bg-emerald-700 text-white border-emerald-700"
+                          : watchCount >= 2
+                            ? "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40"
+                            : "bg-background text-muted-foreground border-border"
+                      }`}
+                    >
+                      {promoResult.code === "PAIR1500" && <Check className="w-3 h-3" />}
+                      PAIR1500 (-₹1,500 on 2+)
+                    </button>
+                  </div>
+                )}
+
                 {promoResult.valid && (
-                  <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                    {promoResult.code} applied: {promoResult.description}
-                  </p>
+                  <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-600/30 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300 font-semibold flex items-center gap-1.5">
+                    <Check className="w-3.5 h-3.5 shrink-0" />
+                    <span>{promoResult.code} applied: {promoResult.description}</span>
+                  </div>
+                )}
+                {watchCount >= 2 && promoResult.code === "WATCH500" && (
+                  <button
+                    type="button"
+                    onClick={() => applyCodeDirectly("PAIR1500")}
+                    className="w-full text-left rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-[11px] font-semibold text-amber-800 dark:text-amber-300 cursor-pointer hover:bg-amber-500/15"
+                  >
+                    You have {watchCount} watches — Tap here to upgrade from ₹500 OFF to ₹1,500 OFF (PAIR1500)!
+                  </button>
                 )}
               </form>
 

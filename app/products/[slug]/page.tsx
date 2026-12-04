@@ -6,21 +6,39 @@ import Link from "next/link"
 import { supabase } from "@/lib/supabaseClient"
 import { Button } from "@/components/ui/button"
 import { ProductCard } from "@/components/product-card"
-import { getLocalPreviewWatches, getLocalWatchBrands, WATCHES_CATEGORY_ID } from "@/lib/localPreviewWatches"
+import { WatchCouponBanner } from "@/components/watch-coupon-banner"
+import {
+  CatalogFiltersBar,
+  type BudgetRange,
+  type GenderFilter,
+  type MovementFilter,
+} from "@/components/catalog-filters-bar"
+import { filterCatalogItems } from "@/lib/catalogFilters"
+import {
+  getLocalPreviewWatches,
+  getLocalWatchBrands,
+  getLocalWatchColors,
+  WATCHES_CATEGORY_ID,
+} from "@/lib/localPreviewWatches"
 
 type Category = { id: string; name: string; slug: string }
 type Product = {
   id: string
+  created_at?: string
   name: string
   brand?: string
   movement?: string
   is_automatic?: boolean
+  gender?: string
+  colors?: string[]
+  color?: string
   image_count?: number
   price: number
   compare_at_price: number | null
   image_url: string | null
   status?: string
   stock: number | null
+  is_trending?: boolean | null
   variants?: any[] | null
 }
 
@@ -34,8 +52,12 @@ export default function CategoryProductsPage() {
   const [products, setProducts] = useState<Product[]>(() =>
     isWatchesSlug ? getLocalPreviewWatches(WATCHES_CATEGORY_ID) : []
   )
-  const [movementFilter, setMovementFilter] = useState<"all" | "automatic" | "quartz">("all")
+  const [budgetRange, setBudgetRange] = useState<BudgetRange>("all")
+  const [genderFilter, setGenderFilter] = useState<GenderFilter>("all")
+  const [colorFilter, setColorFilter] = useState<string>("all")
+  const [movementFilter, setMovementFilter] = useState<MovementFilter>("all")
   const [brandFilter, setBrandFilter] = useState<string>("all")
+  const [sortMethod, setSortMethod] = useState("featured")
   const [visibleCount, setVisibleCount] = useState(24)
   const [loading, setLoading] = useState(() => !isWatchesSlug)
 
@@ -43,32 +65,38 @@ export default function CategoryProductsPage() {
     () => (category?.slug?.toLowerCase() === "watches" ? getLocalWatchBrands() : []),
     [category]
   )
+  const watchColors = useMemo(
+    () => (category?.slug?.toLowerCase() === "watches" ? getLocalWatchColors() : []),
+    [category]
+  )
 
-  const filteredProducts = useMemo(() => {
-    return products.filter((p) => {
-      if (movementFilter !== "all") {
-        const isAuto =
-          typeof p.is_automatic === "boolean"
-            ? p.is_automatic
-            : /\bautomatic\b/i.test(p.name)
-        if (movementFilter === "automatic" && !isAuto) return false
-        if (movementFilter === "quartz" && isAuto) return false
-      }
-      if (brandFilter !== "all") {
-        if (p.brand) {
-          if (p.brand !== brandFilter) return false
-        } else if (!p.name.toLowerCase().includes(brandFilter.toLowerCase())) {
-          return false
-        }
-      }
-      return true
-    })
-  }, [products, movementFilter, brandFilter])
+  const filteredProducts = useMemo(
+    () =>
+      filterCatalogItems(products, {
+        budgetRange,
+        genderFilter,
+        colorFilter,
+        movementFilter,
+        brandFilter,
+        sortMethod,
+      }),
+    [products, budgetRange, genderFilter, colorFilter, movementFilter, brandFilter, sortMethod]
+  )
 
   const paginatedProducts = useMemo(
     () => filteredProducts.slice(0, visibleCount),
     [filteredProducts, visibleCount]
   )
+
+  const resetFilters = () => {
+    setBudgetRange("all")
+    setGenderFilter("all")
+    setColorFilter("all")
+    setMovementFilter("all")
+    setBrandFilter("all")
+    setSortMethod("featured")
+    setVisibleCount(24)
+  }
 
   useEffect(() => {
     const run = async () => {
@@ -85,7 +113,7 @@ export default function CategoryProductsPage() {
         cat = catRow
       } catch {}
 
-      if (!cat && slug?.toLowerCase() === "watches") {
+      if (!cat && isWatchesSlug) {
         cat = { id: WATCHES_CATEGORY_ID, name: "Watches", slug: "watches" }
       }
 
@@ -106,7 +134,7 @@ export default function CategoryProductsPage() {
 
         let productsQuery = supabase
           .from("products")
-          .select("id,name,price,compare_at_price,image_url,status,stock,variants")
+          .select("id,name,price,compare_at_price,image_url,status,stock,variants,created_at,is_trending")
           .eq("status", "active")
           .order("created_at", { ascending: false })
 
@@ -128,7 +156,7 @@ export default function CategoryProductsPage() {
       setLoading(false)
     }
     run()
-  }, [slug])
+  }, [slug, isWatchesSlug])
 
   if (loading) {
     return (
@@ -152,10 +180,12 @@ export default function CategoryProductsPage() {
     )
   }
 
+  const isWatchCategory = category.slug.toLowerCase() === "watches"
+
   return (
-    <div className="min-h-screen bg-background text-foreground pt-6 pb-20 px-6">
+    <div className="min-h-screen bg-background text-foreground pt-3 sm:pt-6 pb-20 px-4 md:px-6">
       <div className="max-w-7xl mx-auto">
-        <nav className="text-xs text-muted-foreground mb-6 flex items-center gap-2">
+        <nav className="text-xs text-muted-foreground mb-3 sm:mb-5 flex items-center gap-2">
           <Link href="/" className="hover:text-foreground">
             Home
           </Link>
@@ -167,71 +197,57 @@ export default function CategoryProductsPage() {
           <span className="text-foreground font-medium">{category.name}</span>
         </nav>
 
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 border-b border-border pb-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-2 mb-4 sm:mb-6 border-b border-border pb-4 sm:pb-5">
           <div>
-            <div className="text-primary text-xs font-bold tracking-widest uppercase mb-2">
+            <div className="text-primary text-[10px] sm:text-xs font-bold tracking-widest uppercase mb-1">
               Collection
             </div>
-            <h1 className="text-4xl md:text-5xl font-bold font-serif">{category.name}</h1>
+            <h1 className="text-2xl sm:text-4xl md:text-5xl font-bold font-serif">
+              {category.name}
+            </h1>
           </div>
-          <div className="text-muted-foreground text-sm">
+          <div className="text-muted-foreground text-xs sm:text-sm">
             {filteredProducts.length} {filteredProducts.length === 1 ? "Product" : "Products"} Found
           </div>
         </div>
 
-        {watchBrands.length > 0 && (
-          <div className="bg-card border border-border rounded-2xl p-4 mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mr-1">
-                Movement:
-              </span>
-              {(
-                [
-                  { id: "all", label: "All Movements" },
-                  { id: "automatic", label: "Automatic" },
-                  { id: "quartz", label: "Quartz & Digital" },
-                ] as const
-              ).map((m) => (
-                <button
-                  type="button"
-                  key={m.id}
-                  onClick={() => {
-                    setMovementFilter(m.id)
-                    setVisibleCount(24)
-                  }}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
-                    movementFilter === m.id
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-background border-input text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
+        {/* Compact Filter & Sort Bar (Collapsed until clicked!) */}
+        <CatalogFiltersBar
+          totalResults={filteredProducts.length}
+          budgetRange={budgetRange}
+          onBudgetChange={(v) => {
+            setBudgetRange(v)
+            setVisibleCount(24)
+          }}
+          genderFilter={genderFilter}
+          onGenderChange={(v) => {
+            setGenderFilter(v)
+            setVisibleCount(24)
+          }}
+          colorFilter={colorFilter}
+          onColorChange={(v) => {
+            setColorFilter(v)
+            setVisibleCount(24)
+          }}
+          availableColors={watchColors}
+          movementFilter={movementFilter}
+          onMovementChange={(v) => {
+            setMovementFilter(v)
+            setVisibleCount(24)
+          }}
+          brandFilter={brandFilter}
+          onBrandChange={(v) => {
+            setBrandFilter(v)
+            setVisibleCount(24)
+          }}
+          watchBrands={watchBrands}
+          sortMethod={sortMethod}
+          onSortChange={setSortMethod}
+          onResetAll={resetFilters}
+          showMovementAndBrand={isWatchCategory}
+        />
 
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Brand:
-              </span>
-              <select
-                value={brandFilter}
-                onChange={(e) => {
-                  setBrandFilter(e.target.value)
-                  setVisibleCount(24)
-                }}
-                className="bg-background text-foreground border border-input rounded-full px-3.5 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
-              >
-                <option value="all">All Brands ({watchBrands.length})</option>
-                {watchBrands.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        )}
+        {isWatchCategory && <WatchCouponBanner variant="compact" showShopCta={false} />}
 
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-7 sm:gap-x-6 sm:gap-y-10 md:gap-8">
           {paginatedProducts.map((p) => (
@@ -255,11 +271,14 @@ export default function CategoryProductsPage() {
         )}
 
         {filteredProducts.length === 0 && (
-          <div className="text-center py-20 bg-card rounded-2xl border border-border">
-            <div className="text-2xl font-bold mb-2">Coming Soon</div>
-            <p className="text-muted-foreground">
-              New products are being added to this collection.
+          <div className="text-center py-20 bg-card rounded-2xl border border-border px-6">
+            <div className="text-2xl font-bold mb-2">No Watches Match Your Filters</div>
+            <p className="text-muted-foreground text-sm mb-5">
+              Try clearing your filter selection to view more items.
             </p>
+            <Button type="button" onClick={resetFilters} className="rounded-full">
+              Reset All Filters
+            </Button>
           </div>
         )}
       </div>

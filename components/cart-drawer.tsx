@@ -3,10 +3,12 @@
 import Link from "next/link"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
-import { Minus, Plus, ShoppingBag, Trash2, ArrowRight, Truck } from "lucide-react"
+import { Minus, Plus, ShoppingBag, Trash2, ArrowRight, Truck, Tag, Check } from "lucide-react"
 import { useCart } from "@/app/context/Cart-Context"
 import { formatINR } from "@/lib/constants"
+import { countWatchItems, evaluatePromoCode } from "@/lib/pricing"
 import { Button } from "@/components/ui/button"
+import { toast } from "sonner"
 import {
   Sheet,
   SheetContent,
@@ -26,7 +28,24 @@ export function CartDrawer() {
     isCartOpen,
     setCartOpen,
     closeCart,
+    promoCode,
+    setPromoCode,
   } = useCart()
+
+  const { watchCount } = countWatchItems(items)
+  const promoResult = evaluatePromoCode(promoCode, totalPrice, items)
+  const discount = promoResult.valid ? promoResult.discount : 0
+  const finalTotal = Math.max(0, totalPrice - discount)
+
+  const applyDrawerPromo = (code: string) => {
+    const res = evaluatePromoCode(code, totalPrice, items)
+    if (!res.valid) {
+      toast.error(res.error || "Cannot apply coupon right now")
+      return
+    }
+    setPromoCode(res.code)
+    toast.success(`${res.code} applied (-${formatINR(res.discount)})`)
+  }
 
   return (
     <Sheet open={isCartOpen} onOpenChange={setCartOpen}>
@@ -98,7 +117,7 @@ export function CartDrawer() {
                         type="button"
                         onClick={() => removeFromCart(item.id)}
                         aria-label={`Remove ${item.name}`}
-                        className="text-muted-foreground hover:text-destructive p-1 transition-colors shrink-0"
+                        className="text-muted-foreground hover:text-destructive p-1 transition-colors shrink-0 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -110,7 +129,7 @@ export function CartDrawer() {
                           type="button"
                           aria-label="Decrease quantity"
                           onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                          className="p-1.5 hover:bg-muted rounded-l-lg transition-colors"
+                          className="p-1.5 hover:bg-muted rounded-l-lg transition-colors cursor-pointer"
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
@@ -121,7 +140,7 @@ export function CartDrawer() {
                           type="button"
                           aria-label="Increase quantity"
                           onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                          className="p-1.5 hover:bg-muted rounded-r-lg transition-colors"
+                          className="p-1.5 hover:bg-muted rounded-r-lg transition-colors cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -136,13 +155,63 @@ export function CartDrawer() {
               ))}
             </div>
 
-            <div className="border-t border-border p-6 bg-card/50 space-y-4">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Subtotal</span>
-                <span className="text-lg font-bold text-foreground">
-                  {formatINR(totalPrice)}
-                </span>
+            <div className="border-t border-border p-5 sm:p-6 bg-card/50 space-y-3.5">
+              {/* 1-Tap Watch Coupon Selector */}
+              {watchCount >= 1 && (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                    <Tag className="w-3 h-3 text-primary" /> Watch Coupons
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => applyDrawerPromo("WATCH500")}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer transition-colors ${
+                        promoResult.code === "WATCH500"
+                          ? "bg-emerald-700 text-white border-emerald-700"
+                          : "bg-background text-foreground border-border hover:border-primary"
+                      }`}
+                    >
+                      {promoResult.code === "WATCH500" && <Check className="w-3 h-3" />}
+                      WATCH500 (-₹500)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyDrawerPromo("PAIR1500")}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer transition-colors ${
+                        promoResult.code === "PAIR1500"
+                          ? "bg-emerald-700 text-white border-emerald-700"
+                          : watchCount >= 2
+                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40"
+                            : "bg-background text-muted-foreground border-border"
+                      }`}
+                    >
+                      {promoResult.code === "PAIR1500" && <Check className="w-3 h-3" />}
+                      PAIR1500 (-₹1,500 on 2+)
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1.5 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Subtotal</span>
+                  <span className="font-medium text-foreground">{formatINR(totalPrice)}</span>
+                </div>
+                {discount > 0 && (
+                  <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400 font-semibold">
+                    <span>Coupon ({promoResult.code})</span>
+                    <span>-{formatINR(discount)}</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between pt-1 border-t border-border/60">
+                  <span className="font-bold text-foreground">Total</span>
+                  <span className="text-lg font-bold text-[#0F2A56] dark:text-[#60A5FA]">
+                    {formatINR(finalTotal)}
+                  </span>
+                </div>
               </div>
+
               <p className="text-xs text-muted-foreground">
                 Inclusive of all taxes. COD (₹99 advance) available at checkout.
               </p>

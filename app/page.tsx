@@ -7,6 +7,7 @@ import { ArrowRight } from "lucide-react"
 // Lazy-loaded landing sections so heavy chunks don't block first paint
 import { LandingVideo } from "@/components/landing-video"
 import { ViewportVideo } from "@/components/ui/viewport-video"
+import { WatchCouponBanner } from "@/components/watch-coupon-banner"
 
 const CategorySection = dynamic(
   () => import("@/components/landing/category-section").then(m => m.CategorySection),
@@ -64,6 +65,9 @@ export default function LandingPage() {
       {/* CATEGORIES */}
       <CategorySection />
 
+      {/* HIGHLIGHTED WATCH COUPONS */}
+      <WatchCouponBanner variant="hero" />
+
       {/* FEATURED */}
       <section className="pt-8 pb-6 px-6 relative z-10">
         <div className="max-w-7xl mx-auto">
@@ -101,6 +105,8 @@ export default function LandingPage() {
               View All <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </Link>
           </div>
+
+          <WatchCouponBanner variant="compact" showShopCta={false} />
 
           <DynamicTopSellingWatches />
         </div>
