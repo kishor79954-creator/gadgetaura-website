@@ -112,7 +112,7 @@ export function WatchCouponBanner({
         aria-label="Watch Coupon Offers"
         className="fixed top-[86px] left-1/2 -translate-x-1/2 z-40 w-[95%] max-w-7xl pointer-events-auto"
       >
-        <div className="relative h-9 rounded-xl border border-[#D4AF37]/45 bg-[#0B0C0E]/92 md:backdrop-blur-md shadow-[0_8px_24px_-8px_rgba(0,0,0,0.45)] overflow-hidden flex items-center ga-marquee-pause">
+        <div className="relative h-9 rounded-none border-[1.5px] border-[#D4AF37] ring-1 ring-[#F5DC8B]/30 bg-[#0B0C0E]/95 md:backdrop-blur-md shadow-[0_0_18px_-3px_rgba(212,175,55,0.55),0_8px_24px_-8px_rgba(0,0,0,0.5)] overflow-hidden flex items-center ga-marquee-pause">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(212,175,55,0.14),transparent_70%)]"
