@@ -11,6 +11,7 @@ import {
   Settings,
   Menu,
   ShieldAlert,
+  BarChart3,
 } from "lucide-react"
 import { supabase } from "@/lib/supabaseClient"
 import { isAdminEmail } from "@/lib/constants"
@@ -86,6 +87,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const navItems = [
     { icon: LayoutDashboard, label: "Overview", href: "/admin" },
+    { icon: BarChart3, label: "Analytics", href: "/admin/analytics" },
     { icon: Package, label: "Catalog", href: "/admin/products" },
     { icon: ShoppingCart, label: "Orders", href: "/admin/orders" },
     { icon: Users, label: "Customers", href: "/admin/customers" },

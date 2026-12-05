@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useParams } from "next/navigation"
 import Link from "next/link"
 import { supabase } from "@/lib/supabaseClient"
@@ -14,6 +14,13 @@ import {
 } from "@/components/catalog-filters-bar"
 import { filterCatalogItems } from "@/lib/catalogFilters"
 import { mergeStorefrontCatalogProducts } from "@/lib/catalogSync"
+import {
+  buildCatalogSnapshotKey,
+  markCatalogSnapshotConsumed,
+  readCatalogScrollSnapshot,
+  saveCatalogScrollSnapshot,
+  type CatalogScrollSnapshot,
+} from "@/lib/catalogScrollState"
 import {
   getLocalPreviewWatches,
   getLocalWatchBrands,
@@ -45,6 +52,18 @@ type Product = {
 export default function CategoryProductsPage() {
   const { slug } = useParams<{ slug: string }>()
   const isWatchesSlug = slug?.toLowerCase() === "watches"
+  const catalogKey = useMemo(
+    () => buildCatalogSnapshotKey(`/products/${slug || ""}`, ""),
+    [slug]
+  )
+  const initialSnapshotRef = useRef<CatalogScrollSnapshot | null | undefined>(undefined)
+  if (initialSnapshotRef.current === undefined) {
+    initialSnapshotRef.current = readCatalogScrollSnapshot(catalogKey)
+  }
+  const initialSnap = initialSnapshotRef.current
+  const pendingRestoreRef = useRef<CatalogScrollSnapshot | null>(
+    initialSnap?.pendingRestore ? initialSnap : null
+  )
 
   const [category, setCategory] = useState<Category | null>(() =>
     isWatchesSlug ? { id: WATCHES_CATEGORY_ID, name: "Watches", slug: "watches" } : null
@@ -52,14 +71,48 @@ export default function CategoryProductsPage() {
   const [products, setProducts] = useState<Product[]>(() =>
     isWatchesSlug ? getLocalPreviewWatches(WATCHES_CATEGORY_ID) : []
   )
-  const [budgetRange, setBudgetRange] = useState<BudgetRange>("all")
-  const [genderFilter, setGenderFilter] = useState<GenderFilter>("all")
-  const [colorFilter, setColorFilter] = useState<string>("all")
-  const [movementFilter, setMovementFilter] = useState<MovementFilter>("all")
-  const [brandFilter, setBrandFilter] = useState<string>("all")
-  const [sortMethod, setSortMethod] = useState("featured")
-  const [visibleCount, setVisibleCount] = useState(24)
+  const [budgetRange, setBudgetRange] = useState<BudgetRange>(
+    () => (initialSnap?.filters?.budgetRange as BudgetRange) || "all"
+  )
+  const [genderFilter, setGenderFilter] = useState<GenderFilter>(
+    () => (initialSnap?.filters?.genderFilter as GenderFilter) || "all"
+  )
+  const [colorFilter, setColorFilter] = useState<string>(
+    () => initialSnap?.filters?.colorFilter || "all"
+  )
+  const [movementFilter, setMovementFilter] = useState<MovementFilter>(
+    () => (initialSnap?.filters?.movementFilter as MovementFilter) || "all"
+  )
+  const [brandFilter, setBrandFilter] = useState<string>(
+    () => initialSnap?.filters?.brandFilter || "all"
+  )
+  const [sortMethod, setSortMethod] = useState<string>(
+    () => initialSnap?.filters?.sortMethod || "featured"
+  )
+  const [visibleCount, setVisibleCount] = useState<number>(
+    () => (initialSnap?.visibleCount && initialSnap.visibleCount > 24 ? initialSnap.visibleCount : 24)
+  )
   const [loading, setLoading] = useState(() => !isWatchesSlug)
+
+  const handleBeforeNavigate = useCallback(
+    (productId: string) => {
+      saveCatalogScrollSnapshot(catalogKey, {
+        visibleCount,
+        scrollY: typeof window !== "undefined" ? window.scrollY : 0,
+        productId,
+        pendingRestore: true,
+        filters: {
+          budgetRange,
+          genderFilter,
+          colorFilter,
+          movementFilter,
+          brandFilter,
+          sortMethod,
+        },
+      })
+    },
+    [catalogKey, visibleCount, budgetRange, genderFilter, colorFilter, movementFilter, brandFilter, sortMethod]
+  )
 
   const watchBrands = useMemo(
     () => (category?.slug?.toLowerCase() === "watches" ? getLocalWatchBrands() : []),
@@ -87,6 +140,41 @@ export default function CategoryProductsPage() {
     () => filteredProducts.slice(0, visibleCount),
     [filteredProducts, visibleCount]
   )
+
+  useEffect(() => {
+    const snap = pendingRestoreRef.current
+    if (!snap || !snap.pendingRestore) return
+    if (loading || paginatedProducts.length === 0) return
+
+    let raf1 = 0
+    let raf2 = 0
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        if (snap.productId) {
+          const cardEl = document.querySelector<HTMLElement>(
+            `[data-product-id="${CSS.escape(snap.productId)}"]`
+          )
+          if (cardEl) {
+            const top = cardEl.getBoundingClientRect().top + window.scrollY - 140
+            window.scrollTo({ top: Math.max(0, top), behavior: "instant" as ScrollBehavior })
+            pendingRestoreRef.current = null
+            markCatalogSnapshotConsumed(catalogKey)
+            return
+          }
+        }
+        if (snap.scrollY > 0) {
+          window.scrollTo({ top: snap.scrollY, behavior: "instant" as ScrollBehavior })
+        }
+        pendingRestoreRef.current = null
+        markCatalogSnapshotConsumed(catalogKey)
+      })
+    })
+
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+    }
+  }, [catalogKey, loading, paginatedProducts.length])
 
   const resetFilters = () => {
     setBudgetRange("all")
@@ -251,7 +339,12 @@ export default function CategoryProductsPage() {
 
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-7 sm:gap-x-6 sm:gap-y-10 md:gap-8">
           {paginatedProducts.map((p) => (
-            <ProductCard key={p.id} product={p} brandFallback={category.name} />
+            <ProductCard
+              key={p.id}
+              product={p}
+              brandFallback={category.name}
+              onBeforeNavigate={handleBeforeNavigate}
+            />
           ))}
         </div>
 

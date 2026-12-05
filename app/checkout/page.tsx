@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { COD_ADVANCE, formatINR } from "@/lib/constants"
 import { calculatePaymentAmounts, countWatchItems, evaluatePromoCode } from "@/lib/pricing"
+import { trackStorefrontEvent } from "@/lib/analytics"
 import { toast } from "sonner"
 
 type SavedAddress = {
@@ -64,6 +65,18 @@ export default function CheckoutPage() {
   const [city, setCity] = useState("")
   const [stateName, setStateName] = useState("")
   const [pincode, setPincode] = useState("")
+
+  // Track real checkout initiation once per mount when cart has items
+  useEffect(() => {
+    if (items.length === 0) return
+    trackStorefrontEvent({
+      type: "checkout",
+      path: "/checkout",
+      amount: totalPrice,
+      isWatch: countWatchItems(items).watchCount > 0,
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Pre-fill signed-in user info & saved addresses from prior orders
   useEffect(() => {

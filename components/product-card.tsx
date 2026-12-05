@@ -8,7 +8,8 @@ import { Heart, Plus, Check } from "lucide-react"
 import { useWishlist } from "@/app/context/WishlistContext"
 import { useCart } from "@/app/context/Cart-Context"
 import { formatINR } from "@/lib/constants"
-import { normalizeStock } from "@/lib/pricing"
+import { isWatchProduct, normalizeStock } from "@/lib/pricing"
+import { trackStorefrontEvent } from "@/lib/analytics"
 import { toast } from "sonner"
 
 export type StorefrontProduct = {
@@ -31,6 +32,7 @@ type ProductCardProps = {
   product: StorefrontProduct
   brandFallback?: string
   imageSizes?: string
+  onBeforeNavigate?: (productId: string) => void
 }
 
 function resolveCapsuleLabel(product: StorefrontProduct, soldOut: boolean, stock: number): string | null {
@@ -61,11 +63,16 @@ function ProductCardBase({
   product,
   brandFallback,
   imageSizes = "(max-width: 768px) 50vw, 33vw",
+  onBeforeNavigate,
 }: ProductCardProps) {
   const router = useRouter()
   const { toggleWishlist, isInWishlist } = useWishlist()
   const { addToCart, openCart } = useCart()
   const [justAdded, setJustAdded] = useState(false)
+
+  const isWatch =
+    Boolean(product.is_automatic || product.movement) ||
+    isWatchProduct({ id: product.id, name: product.name })
 
   const rawStock = product.stock ?? product.stock_count
   const stock = normalizeStock(rawStock)
@@ -96,11 +103,24 @@ function ProductCardBase({
     if (soldOut) return
 
     if (hasVariants) {
+      onBeforeNavigate?.(product.id)
+      trackStorefrontEvent({
+        type: "click",
+        productId: product.id,
+        productName: product.name,
+        isWatch,
+      })
       router.push(`/products/detail/${product.id}`)
       return
     }
 
     addToCart(product)
+    trackStorefrontEvent({
+      type: "cart",
+      productId: product.id,
+      productName: product.name,
+      isWatch,
+    })
     setJustAdded(true)
     setTimeout(() => setJustAdded(false), 1200)
 
@@ -112,6 +132,16 @@ function ProductCardBase({
   return (
     <Link
       href={`/products/detail/${product.id}`}
+      data-product-id={product.id}
+      onClick={() => {
+        onBeforeNavigate?.(product.id)
+        trackStorefrontEvent({
+          type: "click",
+          productId: product.id,
+          productName: product.name,
+          isWatch,
+        })
+      }}
       className="card-lazy-visibility group relative flex flex-col w-full h-full text-left cursor-pointer focus:outline-none"
       style={{ touchAction: "pan-y" }}
     >

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, useMemo, Suspense } from "react"
+import { useEffect, useRef, useState, useMemo, useCallback, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabaseClient"
 import { ProductCard } from "@/components/product-card"
@@ -13,6 +13,13 @@ import {
 import { filterCatalogItems } from "@/lib/catalogFilters"
 import { normalizeStock } from "@/lib/pricing"
 import { mergeStorefrontCatalogProducts } from "@/lib/catalogSync"
+import {
+  buildCatalogSnapshotKey,
+  markCatalogSnapshotConsumed,
+  readCatalogScrollSnapshot,
+  saveCatalogScrollSnapshot,
+  type CatalogScrollSnapshot,
+} from "@/lib/catalogScrollState"
 import {
   getLocalPreviewWatches,
   getLocalWatchBrands,
@@ -51,6 +58,20 @@ type Category = {
 function CatalogContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const searchString = searchParams.toString()
+  const catalogKey = useMemo(
+    () => buildCatalogSnapshotKey("/products", searchString),
+    [searchString]
+  )
+  const initialSnapshotRef = useRef<CatalogScrollSnapshot | null | undefined>(undefined)
+  if (initialSnapshotRef.current === undefined) {
+    initialSnapshotRef.current = readCatalogScrollSnapshot(catalogKey)
+  }
+  const initialSnap = initialSnapshotRef.current
+  const pendingRestoreRef = useRef<CatalogScrollSnapshot | null>(
+    initialSnap?.pendingRestore ? initialSnap : null
+  )
+
   const urlCategory = searchParams.get("category") || "all"
   const urlQuery = searchParams.get("q") || ""
 
@@ -62,25 +83,75 @@ function CatalogContent() {
   ])
   const [activeCategory, setActiveCategory] = useState(urlCategory)
   const [searchQuery, setSearchQuery] = useState(urlQuery)
-  const [budgetRange, setBudgetRange] = useState<BudgetRange>("all")
-  const [genderFilter, setGenderFilter] = useState<GenderFilter>("all")
-  const [colorFilter, setColorFilter] = useState<string>("all")
-  const [movementFilter, setMovementFilter] = useState<MovementFilter>("all")
-  const [brandFilter, setBrandFilter] = useState<string>("all")
-  const [inStockOnly, setInStockOnly] = useState(false)
-  const [sortMethod, setSortMethod] = useState("featured")
-  const [visibleCount, setVisibleCount] = useState(24)
+  const [budgetRange, setBudgetRange] = useState<BudgetRange>(
+    () => (initialSnap?.filters?.budgetRange as BudgetRange) || "all"
+  )
+  const [genderFilter, setGenderFilter] = useState<GenderFilter>(
+    () => (initialSnap?.filters?.genderFilter as GenderFilter) || "all"
+  )
+  const [colorFilter, setColorFilter] = useState<string>(
+    () => initialSnap?.filters?.colorFilter || "all"
+  )
+  const [movementFilter, setMovementFilter] = useState<MovementFilter>(
+    () => (initialSnap?.filters?.movementFilter as MovementFilter) || "all"
+  )
+  const [brandFilter, setBrandFilter] = useState<string>(
+    () => initialSnap?.filters?.brandFilter || "all"
+  )
+  const [inStockOnly, setInStockOnly] = useState<boolean>(
+    () => Boolean(initialSnap?.filters?.inStockOnly)
+  )
+  const [sortMethod, setSortMethod] = useState<string>(
+    () => initialSnap?.filters?.sortMethod || "featured"
+  )
+  const [visibleCount, setVisibleCount] = useState<number>(
+    () => (initialSnap?.visibleCount && initialSnap.visibleCount > 24 ? initialSnap.visibleCount : 24)
+  )
   const [loading, setLoading] = useState(true)
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const prevSearchStringRef = useRef(searchString)
 
   const watchBrands = useMemo(() => getLocalWatchBrands(), [])
   const watchColors = useMemo(() => getLocalWatchColors(), [])
 
+  const handleBeforeNavigate = useCallback(
+    (productId: string) => {
+      saveCatalogScrollSnapshot(catalogKey, {
+        visibleCount,
+        scrollY: typeof window !== "undefined" ? window.scrollY : 0,
+        productId,
+        pendingRestore: true,
+        filters: {
+          budgetRange,
+          genderFilter,
+          colorFilter,
+          movementFilter,
+          brandFilter,
+          inStockOnly,
+          sortMethod,
+        },
+      })
+    },
+    [
+      catalogKey,
+      visibleCount,
+      budgetRange,
+      genderFilter,
+      colorFilter,
+      movementFilter,
+      brandFilter,
+      inStockOnly,
+      sortMethod,
+    ]
+  )
+
   useEffect(() => {
+    if (prevSearchStringRef.current === searchString) return
+    prevSearchStringRef.current = searchString
     setActiveCategory(searchParams.get("category") || "all")
     setSearchQuery(searchParams.get("q") || "")
     setVisibleCount(24)
-  }, [searchParams])
+  }, [searchParams, searchString])
 
   useEffect(() => {
     const fetchData = async () => {
@@ -185,6 +256,46 @@ function CatalogContent() {
     () => displayProducts.slice(0, visibleCount),
     [displayProducts, visibleCount]
   )
+
+  useEffect(() => {
+    const snap = pendingRestoreRef.current
+    if (!snap || !snap.pendingRestore) return
+    if (activeCategory !== "all" && activeCategory !== "watches" && loading) return
+    if (paginatedProducts.length === 0) return
+
+    let raf1 = 0
+    let raf2 = 0
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        if (snap.productId) {
+          const cardEl = document.querySelector<HTMLElement>(
+            `[data-product-id="${CSS.escape(snap.productId)}"]`
+          )
+          if (cardEl) {
+            const top = cardEl.getBoundingClientRect().top + window.scrollY - 140
+            window.scrollTo({ top: Math.max(0, top), behavior: "instant" as ScrollBehavior })
+            if (!loading) {
+              pendingRestoreRef.current = null
+              markCatalogSnapshotConsumed(catalogKey)
+            }
+            return
+          }
+        }
+        if (snap.scrollY > 0) {
+          window.scrollTo({ top: snap.scrollY, behavior: "instant" as ScrollBehavior })
+        }
+        if (!loading) {
+          pendingRestoreRef.current = null
+          markCatalogSnapshotConsumed(catalogKey)
+        }
+      })
+    })
+
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+    }
+  }, [catalogKey, activeCategory, loading, paginatedProducts.length])
 
   const resetFilters = () => {
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
@@ -314,7 +425,11 @@ function CatalogContent() {
           <>
             <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-7 sm:gap-x-6 sm:gap-y-10 lg:gap-8">
               {paginatedProducts.map((p) => (
-                <ProductCard key={p.id} product={p} />
+                <ProductCard
+                  key={p.id}
+                  product={p}
+                  onBeforeNavigate={handleBeforeNavigate}
+                />
               ))}
             </div>
 

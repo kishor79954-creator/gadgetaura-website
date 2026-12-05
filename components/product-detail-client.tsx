@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { ProductCard } from "@/components/product-card"
 import { useRouter } from "next/navigation"
@@ -25,6 +25,7 @@ import { useCart } from "@/app/context/Cart-Context"
 import { useWishlist } from "@/app/context/WishlistContext"
 import { COD_ADVANCE, DELIVERY_WINDOW_DAYS, formatINR } from "@/lib/constants"
 import { isWatchProduct, normalizeStock } from "@/lib/pricing"
+import { trackStorefrontEvent } from "@/lib/analytics"
 import { toast } from "sonner"
 
 type ProductDetailProps = {
@@ -47,6 +48,16 @@ export default function ProductDetailClient({
     category_id: product.category_id,
     categoryIds: product.categoryIds,
   })
+
+  useEffect(() => {
+    trackStorefrontEvent({
+      type: "view",
+      path: `/products/detail/${product.id}`,
+      productId: product.id,
+      productName: product.name,
+      isWatch,
+    })
+  }, [product.id, product.name, isWatch])
 
   const variants: any[] = Array.isArray(product.variants) ? product.variants : []
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
@@ -100,6 +111,13 @@ export default function ProductDetailClient({
       selectedVariant: selectedVariantId,
       image_url: displayedImage || product.image_url,
     })
+    trackStorefrontEvent({
+      type: "cart",
+      path: `/products/detail/${product.id}`,
+      productId: product.id,
+      productName: product.name,
+      isWatch,
+    })
     toast.success(
       `${product.name}${selectedVariantId ? ` (${selectedVariantId})` : ""} added to cart`,
       {
@@ -113,6 +131,13 @@ export default function ProductDetailClient({
 
   const handleExpressCheckout = () => {
     if (currentStock <= 0) return
+    trackStorefrontEvent({
+      type: "cart",
+      path: `/products/detail/${product.id}`,
+      productId: product.id,
+      productName: product.name,
+      isWatch,
+    })
     buyNow({
       ...product,
       price: displayPrice,

@@ -31,6 +31,7 @@ import {
   Legend,
 } from "recharts"
 import { formatINR, getOrderStatusMeta } from "@/lib/constants"
+import { countUniqueVisitorsFromRows } from "@/lib/analytics"
 
 function StatCard({
   title,
@@ -76,7 +77,7 @@ export default function AdminOverview() {
     setLoading(true)
 
     const [{ data: vData }, { data, error }] = await Promise.all([
-      supabase.from("visitors").select("visited_at"),
+      supabase.from("visitors").select("id, visited_at, path, user_agent"),
       supabase
         .from("orders")
         .select("id, total_amount, status, created_at, customer_email, Address")
@@ -108,7 +109,8 @@ export default function AdminOverview() {
     const now = new Date()
     let startTime = new Date()
 
-    if (timeRange === "7d") startTime.setDate(now.getDate() - 7)
+    if (timeRange === "today") startTime = new Date()
+    else if (timeRange === "7d") startTime.setDate(now.getDate() - 7)
     else if (timeRange === "30d") startTime.setDate(now.getDate() - 30)
     else if (timeRange === "custom" && customStart) startTime = new Date(customStart)
 
@@ -130,7 +132,8 @@ export default function AdminOverview() {
     const now = new Date()
     let startTime = new Date()
 
-    if (timeRange === "7d") startTime.setDate(now.getDate() - 7)
+    if (timeRange === "today") startTime = new Date()
+    else if (timeRange === "7d") startTime.setDate(now.getDate() - 7)
     else if (timeRange === "30d") startTime.setDate(now.getDate() - 30)
     else if (timeRange === "custom" && customStart) startTime = new Date(customStart)
 
@@ -144,6 +147,11 @@ export default function AdminOverview() {
       return visitDate >= startTime && visitDate <= endTime
     })
   }, [visitors, timeRange, customStart, customEnd])
+
+  const uniqueVisitorCount = useMemo(
+    () => countUniqueVisitorsFromRows(filteredVisitors),
+    [filteredVisitors]
+  )
 
   // Net verified orders (excludes cancelled & unpaid pending orders)
   const validRevenueOrders = useMemo(
@@ -269,18 +277,26 @@ export default function AdminOverview() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 bg-card p-1.5 rounded-xl border border-border w-fit">
-          {["7d", "30d", "all", "custom"].map((range) => (
-            <Button
-              key={range}
-              variant={timeRange === range ? "secondary" : "ghost"}
-              size="sm"
-              onClick={() => setTimeRange(range)}
-              className="text-xs h-8 px-4 capitalize font-bold"
-            >
-              {range === "all" ? "Lifetime" : range}
-            </Button>
-          ))}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button asChild variant="outline" size="sm" className="h-10 font-bold gap-2">
+            <Link href="/admin/analytics">
+              <TrendingUp className="w-4 h-4 text-primary" />
+              Real-Time Visitor &amp; CPR Panel
+            </Link>
+          </Button>
+          <div className="flex items-center gap-1.5 bg-card p-1.5 rounded-xl border border-border w-fit">
+            {["today", "7d", "30d", "all", "custom"].map((range) => (
+              <Button
+                key={range}
+                variant={timeRange === range ? "secondary" : "ghost"}
+                size="sm"
+                onClick={() => setTimeRange(range)}
+                className="text-xs h-8 px-3 sm:px-4 capitalize font-bold"
+              >
+                {range === "all" ? "Lifetime" : range}
+              </Button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -332,9 +348,9 @@ export default function AdminOverview() {
         />
         <StatCard
           title="Unique Visitors"
-          value={filteredVisitors.length}
+          value={uniqueVisitorCount}
           icon={Users}
-          subtitle={`${timeRange === "all" ? "Lifetime" : "Period"} site visits`}
+          subtitle={`${timeRange === "all" ? "Lifetime" : timeRange === "today" ? "Today's" : "Period"} real visitors`}
           color="text-purple-600 dark:text-purple-400"
           bgColor="bg-purple-500/10"
         />
