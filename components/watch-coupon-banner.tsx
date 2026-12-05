@@ -2,168 +2,132 @@
 
 import Link from "next/link"
 import { useState } from "react"
-import { ArrowRight, Check, Copy } from "lucide-react"
+import { Check, Sparkles } from "lucide-react"
 import { useCart } from "@/app/context/Cart-Context"
 import { toast } from "sonner"
 
 type WatchCouponBannerProps = {
-  variant?: "hero" | "editorial" | "compact"
+  variant?: "ticker" | "hero" | "editorial" | "compact"
   showShopCta?: boolean
 }
 
-const OFFERS = [
-  {
-    code: "WATCH500",
-    badge: "−₹500",
-    shortLabel: "₹500 off 1",
-    toastMsg: "WATCH500 applied — ₹500 off your watch order at checkout.",
-  },
-  {
-    code: "PAIR1500",
-    badge: "−₹1,500",
-    shortLabel: "₹1,500 off 2+",
-    toastMsg: "PAIR1500 applied — ₹1,500 off any 2 or more watches at checkout.",
-  },
-] as const
-
 export function WatchCouponBanner({
-  variant = "compact",
-  showShopCta = true,
+  variant = "ticker",
 }: WatchCouponBannerProps) {
   const { promoCode, setPromoCode } = useCart()
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
 
-  const handleApply = (code: string, toastMsg: string) => {
+  const handleApply = (code: string, message: string) => {
     setPromoCode(code)
     setCopiedCode(code)
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(code).catch(() => {})
     }
-    toast.success(toastMsg)
+    toast.success(message)
     setTimeout(() => setCopiedCode(null), 2200)
   }
 
-  if (variant === "hero" || variant === "editorial") {
-    return (
-      <section
-        aria-label="Collector Privilege Offers"
-        className="w-full bg-[#F7F4EC] dark:bg-[#0D0E10] border-b border-[#E3DCC9] dark:border-white/10"
+  const watch500Active =
+    promoCode?.toUpperCase() === "WATCH500" || copiedCode === "WATCH500"
+  const pair1500Active =
+    promoCode?.toUpperCase() === "PAIR1500" || copiedCode === "PAIR1500"
+
+  if (variant === "ticker" || variant === "hero" || variant === "editorial" || variant === "compact") {
+    const renderSegment = (suffix: string) => (
+      <div
+        key={suffix}
+        className="flex shrink-0 items-center gap-4 sm:gap-6 px-3 sm:px-5 whitespace-nowrap"
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 sm:py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
-          <div className="flex items-center justify-between lg:justify-start gap-3">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs">
-              <span className="font-semibold uppercase tracking-[0.22em] text-[10px] text-[#8B6D22] dark:text-[#D4AF37]">
-                Timepiece Privilege
-              </span>
-              <span className="hidden sm:inline text-[#C9BFA5] dark:text-white/20">·</span>
-              <span className="text-neutral-700 dark:text-white/85">
-                Tap to apply at checkout
-              </span>
-            </div>
-
-            {showShopCta && (
-              <Link
-                href="/products?category=watches"
-                className="lg:hidden inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#0F2A56] dark:text-[#D4AF37] whitespace-nowrap"
-              >
-                Shop Watches
-                <ArrowRight className="w-3 h-3" />
-              </Link>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {OFFERS.map((offer) => {
-              const isActive =
-                promoCode?.toUpperCase() === offer.code || copiedCode === offer.code
-              return (
-                <button
-                  key={offer.code}
-                  type="button"
-                  onClick={() => handleApply(offer.code, offer.toastMsg)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] transition-all cursor-pointer ${
-                    isActive
-                      ? "bg-[#064E3B] text-[#F5DC8B] border-[#064E3B] font-semibold"
-                      : "bg-white dark:bg-white/[0.04] text-neutral-900 dark:text-white border-[#DDD5C1] dark:border-white/15 hover:border-[#8B6D22] dark:hover:border-[#D4AF37]"
-                  }`}
-                >
-                  <span className="font-mono font-bold tracking-wider">{offer.code}</span>
-                  <span
-                    className={
-                      isActive
-                        ? "text-emerald-100/90"
-                        : "text-[#0F2A56] dark:text-[#F5DC8B] font-medium"
-                    }
-                  >
-                    {offer.badge}
-                  </span>
-                  {isActive ? (
-                    <Check className="w-3 h-3 shrink-0" />
-                  ) : (
-                    <Copy className="w-2.5 h-2.5 text-neutral-400 dark:text-white/45 shrink-0" />
-                  )}
-                </button>
+        <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-white/95">
+          <Sparkles className="w-3 h-3 text-[#D4AF37] shrink-0" />
+          <span>
+            FLAT <strong className="text-[#F5DC8B] font-bold">₹500 OFF</strong> ON 1 WATCH
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              handleApply(
+                "WATCH500",
+                "WATCH500 applied — ₹500 OFF your watch order at checkout!"
               )
-            })}
+            }
+            className={`ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-mono font-bold tracking-wider transition-colors cursor-pointer ${
+              watch500Active
+                ? "bg-[#064E3B] text-[#F5DC8B] border border-emerald-400/50"
+                : "bg-[#D4AF37] text-[#0B0C0E] hover:bg-[#F5DC8B]"
+            }`}
+          >
+            {watch500Active && <Check className="w-2.5 h-2.5" />}
+            WATCH500
+          </button>
+        </span>
 
-            {showShopCta && (
-              <Link
-                href="/products?category=watches"
-                className="hidden lg:inline-flex items-center gap-1 ml-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#0F2A56] dark:text-[#D4AF37] hover:underline whitespace-nowrap"
-              >
-                Explore Watches
-                <ArrowRight className="w-3 h-3" />
-              </Link>
-            )}
+        <span className="text-[#D4AF37]/70 text-xs select-none" aria-hidden="true">
+          ✦
+        </span>
+
+        <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-white/95">
+          <span>
+            GET <strong className="text-[#F5DC8B] font-bold">₹1,500 OFF</strong> ON A PAIR (2+ WATCHES)
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              handleApply(
+                "PAIR1500",
+                "PAIR1500 applied — ₹1,500 OFF when you buy 2+ watches!"
+              )
+            }
+            className={`ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-mono font-bold tracking-wider transition-colors cursor-pointer ${
+              pair1500Active
+                ? "bg-[#064E3B] text-[#F5DC8B] border border-emerald-400/50"
+                : "bg-[#D4AF37] text-[#0B0C0E] hover:bg-[#F5DC8B]"
+            }`}
+          >
+            {pair1500Active && <Check className="w-2.5 h-2.5" />}
+            PAIR1500
+          </button>
+        </span>
+
+        <span className="text-[#D4AF37]/70 text-xs select-none" aria-hidden="true">
+          ✦
+        </span>
+
+        <Link
+          href="/products?category=watches"
+          className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.18em] text-[#D4AF37] hover:text-[#F5DC8B] transition-colors"
+        >
+          Shop Watches →
+        </Link>
+
+        <span className="text-[#D4AF37]/70 text-xs select-none" aria-hidden="true">
+          ✦
+        </span>
+      </div>
+    )
+
+    return (
+      <div
+        role="region"
+        aria-label="Watch Coupon Offers"
+        className="fixed top-[86px] left-1/2 -translate-x-1/2 z-40 w-[95%] max-w-7xl pointer-events-auto"
+      >
+        <div className="relative h-9 rounded-xl border border-[#D4AF37]/45 bg-[#0B0C0E]/92 md:backdrop-blur-md shadow-[0_8px_24px_-8px_rgba(0,0,0,0.45)] overflow-hidden flex items-center ga-marquee-pause">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(212,175,55,0.14),transparent_70%)]"
+          />
+          <div
+            className="relative flex w-max items-center ga-marquee-track"
+            style={{ ["--ga-marquee-duration" as string]: "26s" }}
+          >
+            {renderSegment("a")}
+            {renderSegment("b")}
           </div>
         </div>
-      </section>
+      </div>
     )
   }
 
-  return (
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[11px] uppercase tracking-[0.18em] font-semibold text-[#8B6D22] dark:text-[#D4AF37]">
-          Offers
-        </span>
-        <span className="text-border">·</span>
-        {OFFERS.map((offer) => {
-          const isActive =
-            promoCode?.toUpperCase() === offer.code || copiedCode === offer.code
-          return (
-            <button
-              key={offer.code}
-              type="button"
-              onClick={() => handleApply(offer.code, offer.toastMsg)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] transition-all cursor-pointer ${
-                isActive
-                  ? "bg-[#064E3B] text-[#F5DC8B] border-[#064E3B] font-semibold"
-                  : "bg-transparent hover:border-[#8B6D22] dark:hover:border-[#D4AF37] border-border text-foreground"
-              }`}
-            >
-              {isActive && <Check className="w-3 h-3 shrink-0" />}
-              <span className="font-mono font-bold tracking-wide">{offer.code}</span>
-              <span
-                className={
-                  isActive ? "text-emerald-100/90" : "text-muted-foreground"
-                }
-              >
-                ({offer.shortLabel})
-              </span>
-            </button>
-          )
-        })}
-      </div>
-
-      {showShopCta && (
-        <Link
-          href="/products?category=watches"
-          className="text-[11px] font-semibold text-[#0F2A56] dark:text-[#D4AF37] hover:underline"
-        >
-          View All →
-        </Link>
-      )}
-    </div>
-  )
+  return null
 }

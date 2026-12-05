@@ -57,13 +57,13 @@ const DynamicPremiumStack = dynamic(
 export default function LandingPage() {
   return (
     <div className="min-h-screen relative">
+      {/* SINGLE-LINE SCROLLING COUPON TICKER BELOW HEADER (HOMEPAGE ONLY) */}
+      <WatchCouponBanner variant="ticker" />
+
       {/* VIDEO SECTION */}
       <div className="-mt-24 md:-mt-28">
         <LandingVideo />
       </div>
-
-      {/* ARCHITECTURAL LAUNCH PRIVILEGE BAR */}
-      <WatchCouponBanner variant="hero" />
 
       {/* CATEGORIES */}
       <CategorySection />
@@ -105,8 +105,6 @@ export default function LandingPage() {
               View All <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </Link>
           </div>
-
-          <WatchCouponBanner variant="compact" showShopCta={false} />
 
           <DynamicTopSellingWatches />
         </div>

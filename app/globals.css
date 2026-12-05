@@ -240,6 +240,11 @@
     will-change: transform;
   }
 
+  .ga-marquee-pause:hover .ga-marquee-track,
+  .ga-marquee-pause:focus-within .ga-marquee-track {
+    animation-play-state: paused;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .ga-marquee-track,
     .watch-3d img {

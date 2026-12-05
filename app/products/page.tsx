@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, useMemo, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabaseClient"
 import { ProductCard } from "@/components/product-card"
-import { WatchCouponBanner } from "@/components/watch-coupon-banner"
 import {
   CatalogFiltersBar,
   type BudgetRange,
@@ -282,9 +281,6 @@ function CatalogContent() {
           onResetAll={resetFilters}
           showMovementAndBrand={showWatchesOffer}
         />
-
-        {/* Watch Coupons Highlight Strip */}
-        {showWatchesOffer && <WatchCouponBanner variant="compact" showShopCta={false} />}
 
         {/* Grid */}
         {loading && activeCategory !== "all" && activeCategory !== "watches" ? (
