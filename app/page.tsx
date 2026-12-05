@@ -134,6 +134,7 @@ export default function LandingPage() {
           <div className="w-full h-full bg-black relative rounded-2xl overflow-hidden border border-border shadow-xl">
             <ViewportVideo
               src="/landing/scrollpanevideo.mp4"
+              poster="/landing/scrollpane-poster.jpg"
               preload="none"
               className="w-full h-full object-cover"
             />

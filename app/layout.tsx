@@ -14,6 +14,7 @@ import { Toaster } from "@/components/ui/toaster"
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
 import { PageTransitionLoader } from "@/components/ui/page-transition-loader"
 import { CookieConsent } from "@/components/cookie-consent"
+import { VisitorTracker } from "@/components/visitor-tracker"
 import { STORE_DOMAIN, STORE_NAME, SUPPORT_EMAIL, SUPPORT_PHONE } from "@/lib/constants"
 
 const geistSans = Geist({
@@ -98,6 +99,14 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable}`}
     >
+      <head>
+        <link
+          rel="preload"
+          as="image"
+          href="/landing/vid1-poster.jpg"
+          fetchPriority="high"
+        />
+      </head>
       <body className="font-sans bg-background text-foreground antialiased relative">
         <ThemeProvider
           attribute="class"
@@ -123,6 +132,7 @@ export default function RootLayout({
                 <SonnerToaster richColors position="bottom-right" />
                 <CookieConsent />
                 <PageTransitionLoader />
+                <VisitorTracker />
               </CartProvider>
             </WishlistProvider>
           </AuthProvider>

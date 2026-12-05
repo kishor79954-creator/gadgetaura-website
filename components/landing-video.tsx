@@ -1,18 +1,63 @@
 "use client"
 
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { InfiniteSlider } from "@/components/ui/infinite-slider"
-import { ViewportVideo } from "@/components/ui/viewport-video"
 
 export function LandingVideo() {
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const [videoReady, setVideoReady] = useState(false)
+
+  useEffect(() => {
+    const el = videoRef.current
+    if (!el) return
+
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
+
+    const saveData =
+      typeof navigator !== "undefined" &&
+      Boolean((navigator as unknown as { connection?: { saveData?: boolean } }).connection?.saveData)
+
+    if (reducedMotion || saveData) {
+      el.pause()
+      return
+    }
+
+    if (el.readyState >= 2) {
+      setVideoReady(true)
+    }
+    el.play().catch(() => {})
+  }, [])
+
   return (
-    <div className="relative w-full h-screen overflow-hidden bg-black">
+    <div className="relative w-full h-screen overflow-hidden bg-[#0E1813]">
+      {/* Instant LCP first-frame poster rendered immediately at 0ms */}
+      <img
+        src="/landing/vid1-poster.jpg"
+        alt="GadgetAura signature luxury watch hero"
+        fetchPriority="high"
+        decoding="sync"
+        className="absolute inset-0 w-full h-full object-cover"
+      />
+
       <div className="absolute inset-0 w-full h-full">
-        <ViewportVideo
+        <video
+          ref={videoRef}
           src="/landing/vid1.mp4"
-          preload="metadata"
-          className="w-full h-full object-cover"
+          poster="/landing/vid1-poster.jpg"
+          preload="auto"
+          autoPlay
+          loop
+          muted
+          playsInline
+          onLoadedData={() => setVideoReady(true)}
+          onPlaying={() => setVideoReady(true)}
+          className={`w-full h-full object-cover transition-opacity duration-300 ${
+            videoReady ? "opacity-100" : "opacity-0"
+          }`}
         />
       </div>
 
