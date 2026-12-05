@@ -115,14 +115,14 @@ export default function LandingPage() {
 
       {/* SCROLL — Enabled for all devices */}
       <div className="block">
-      <section className="pt-0 pb-8 overflow-hidden relative z-10">
+      <section className="pt-4 pb-10 overflow-x-clip relative z-10">
         <ContainerScroll
           titleComponent={
-            <div className="mb-6 px-6 text-center">
-              <h2 className="text-primary text-sm uppercase tracking-[0.3em] mb-2">
+            <div className="px-6 text-center">
+              <h2 className="text-primary text-xs md:text-sm uppercase tracking-[0.3em] mb-1.5 font-bold">
                 Unrivaled Quality
               </h2>
-              <h1 className="text-4xl md:text-7xl font-bold text-foreground">
+              <h1 className="text-3xl md:text-5xl lg:text-6xl font-bold text-foreground leading-tight">
                 Crafted for the <br />
                 <span className="text-primary">Next Generation</span>
               </h1>
@@ -133,7 +133,7 @@ export default function LandingPage() {
             <ViewportVideo
               src="/landing/scrollpanevideo.mp4"
               poster="/landing/scrollpane-poster.jpg"
-              preload="none"
+              preload="metadata"
               className="w-full h-full object-cover"
             />
 
