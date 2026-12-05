@@ -62,11 +62,11 @@ export default function LandingPage() {
         <LandingVideo />
       </div>
 
+      {/* ARCHITECTURAL LAUNCH PRIVILEGE BAR */}
+      <WatchCouponBanner variant="hero" />
+
       {/* CATEGORIES */}
       <CategorySection />
-
-      {/* HIGHLIGHTED WATCH COUPONS */}
-      <WatchCouponBanner variant="hero" />
 
       {/* FEATURED */}
       <section className="pt-8 pb-6 px-6 relative z-10">
