@@ -77,7 +77,11 @@ export default function AdminOverview() {
     setLoading(true)
 
     const [{ data: vData }, { data, error }] = await Promise.all([
-      supabase.from("visitors").select("id, visited_at, path, user_agent"),
+      supabase
+        .from("visitors")
+        .select("id, visited_at, path, user_agent")
+        .order("visited_at", { ascending: false })
+        .limit(2000),
       supabase
         .from("orders")
         .select("id, total_amount, status, created_at, customer_email, Address")

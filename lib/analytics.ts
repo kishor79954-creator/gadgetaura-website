@@ -11,10 +11,12 @@ export type AnalyticsPayload = {
 }
 
 const BOT_UA_PATTERN =
-  /bot|crawl|spider|vercel-screenshot|headlesschrome|lighthouse|pagespeed|pingdom|uptimerobot|curl\/|wget\/|python-requests|facebookexternalhit|slurp|bingpreview|bytespider|semrush|ahrefs|screaming frog|gtmetrix|petalbot|yandex/i
+  /bot|crawl|spider|vercel-screenshot|headlesschrome|antigravity|playwright|puppeteer|webdriver|selenium|cypress|phantomjs|lighthouse|pagespeed|pingdom|uptimerobot|curl\/|wget\/|python-requests|facebookexternalhit|slurp|bingpreview|bytespider|semrush|ahrefs|screaming frog|gtmetrix|petalbot|yandex|^http/i
+
+const SCANNER_OR_ASSET_PATH_PATTERN =
+  /^\/(wp-|xmlrpc|cgi-bin|\.env|\.git)|(\.(jpg|jpeg|png|webp|gif|svg|ico|mp4|webm|css|js|map|json|xml|txt)(\?.*)?$)/i
 
 const VISITOR_STORAGE_KEY = "gadgetaura_visitor_id"
-const ADMIN_FLAG_KEY = "ga_admin_session"
 
 export function isBotUserAgent(ua?: string | null): boolean {
   if (!ua) return true
@@ -25,27 +27,38 @@ export function isBotUserAgent(ua?: string | null): boolean {
 
 export function isTrackableStorefrontPath(path?: string | null): boolean {
   if (!path) return false
-  return !path.startsWith("/admin") && !path.startsWith("/api")
+  if (path.startsWith("/admin") || path.startsWith("/api")) return false
+  if (SCANNER_OR_ASSET_PATH_PATTERN.test(path)) return false
+  return true
 }
 
-export function setAdminTrackingSuppressed(isAdmin: boolean) {
-  if (typeof window === "undefined") return
-  try {
-    if (isAdmin) {
-      localStorage.setItem(ADMIN_FLAG_KEY, "1")
-    } else {
-      localStorage.removeItem(ADMIN_FLAG_KEY)
-    }
-  } catch {}
-}
+export function formatDeviceLabel(ua?: string | null): string {
+  if (!ua) return "Unknown Device"
+  const device = /iphone/i.test(ua)
+    ? "iPhone"
+    : /ipad/i.test(ua)
+    ? "iPad"
+    : /android/i.test(ua)
+    ? "Android"
+    : /macintosh|mac os/i.test(ua)
+    ? "Mac"
+    : /windows/i.test(ua)
+    ? "Windows"
+    : "Mobile/Web"
 
-export function isAdminTrackingSuppressed(): boolean {
-  if (typeof window === "undefined") return false
-  try {
-    return localStorage.getItem(ADMIN_FLAG_KEY) === "1"
-  } catch {
-    return false
-  }
+  const browser = /edg/i.test(ua)
+    ? "Edge"
+    : /opr|opera/i.test(ua)
+    ? "Opera"
+    : /chrome|crios/i.test(ua)
+    ? "Chrome"
+    : /firefox|fxios/i.test(ua)
+    ? "Firefox"
+    : /safari/i.test(ua)
+    ? "Safari"
+    : "Browser"
+
+  return `${device} • ${browser}`
 }
 
 export function getOrCreateVisitorId(): string {
@@ -71,7 +84,9 @@ export function getOrCreateVisitorId(): string {
 
 export function trackStorefrontEvent(payload: AnalyticsPayload) {
   if (typeof window === "undefined") return
-  if (isAdminTrackingSuppressed()) return
+  if (typeof navigator !== "undefined") {
+    if (navigator.webdriver || isBotUserAgent(navigator.userAgent)) return
+  }
   const currentPath = payload.path || window.location.pathname
   if (!isTrackableStorefrontPath(currentPath)) return
 

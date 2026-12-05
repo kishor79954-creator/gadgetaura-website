@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { supabase } from "@/lib/supabaseClient"
 import {
   Activity,
   ArrowUpRight,
@@ -78,6 +79,7 @@ type AnalyticsResponse = {
     id: string
     type: string
     visitorTag: string
+    deviceLabel?: string
     productName: string | null
     productId: string | null
     targetPath: string
@@ -224,12 +226,42 @@ export default function AdminAnalyticsPage() {
 
   useEffect(() => {
     if (!liveEnabled) return
+
+    let refreshTimeout: ReturnType<typeof setTimeout> | null = null
+    const triggerDebouncedRefresh = () => {
+      if (refreshTimeout) clearTimeout(refreshTimeout)
+      refreshTimeout = setTimeout(() => {
+        if (document.visibilityState === "visible") {
+          loadAnalytics(true)
+        }
+      }, 400)
+    }
+
+    const channel = supabase
+      .channel("admin-realtime-visitors-orders")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "visitors" },
+        triggerDebouncedRefresh
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "orders" },
+        triggerDebouncedRefresh
+      )
+      .subscribe()
+
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") {
         loadAnalytics(true)
       }
-    }, 15000)
-    return () => clearInterval(timer)
+    }, 10000)
+
+    return () => {
+      if (refreshTimeout) clearTimeout(refreshTimeout)
+      clearInterval(timer)
+      supabase.removeChannel(channel)
+    }
   }, [liveEnabled, loadAnalytics])
 
   const adSpend = Math.max(0, Number(adSpendInput) || 0)
@@ -267,7 +299,7 @@ export default function AdminAnalyticsPage() {
                   liveEnabled ? "bg-emerald-500 animate-pulse" : "bg-muted-foreground"
                 }`}
               />
-              {liveEnabled ? "Live (15s)" : "Paused"}
+              {liveEnabled ? "Real-Time Live" : "Paused"}
             </Badge>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
@@ -700,6 +732,11 @@ export default function AdminAnalyticsPage() {
                             <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-secondary text-secondary-foreground font-semibold">
                               Visitor #{ev.visitorTag}
                             </span>
+                            {ev.deviceLabel && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-medium">
+                                {ev.deviceLabel}
+                              </span>
+                            )}
                             <span className="font-semibold capitalize text-foreground">
                               {ev.type === "visit"
                                 ? "Visited"
@@ -716,9 +753,19 @@ export default function AdminAnalyticsPage() {
                             {ev.productName || ev.targetPath}
                           </p>
                         </div>
-                        <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground shrink-0 whitespace-nowrap">
-                          <Clock className="w-3 h-3" />
-                          {formatTimeAgo(ev.visitedAt)}
+                        <span className="inline-flex flex-col items-end text-[10px] text-muted-foreground shrink-0 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 font-medium text-foreground/80">
+                            <Clock className="w-3 h-3" />
+                            {formatTimeAgo(ev.visitedAt)}
+                          </span>
+                          <span>
+                            {new Date(ev.visitedAt).toLocaleTimeString("en-IN", {
+                              timeZone: "Asia/Kolkata",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              second: "2-digit",
+                            })}
+                          </span>
                         </span>
                       </div>
                     ))}

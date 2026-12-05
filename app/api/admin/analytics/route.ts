@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server"
 import { isVerifiedAdminUser, getOrderStatusMeta } from "@/lib/constants"
-import { parseAnalyticsRow, type ParsedAnalyticsRow } from "@/lib/analytics"
+import {
+  formatDeviceLabel,
+  parseAnalyticsRow,
+  type ParsedAnalyticsRow,
+} from "@/lib/analytics"
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabaseServer"
 
 export const dynamic = "force-dynamic"
@@ -319,6 +323,7 @@ export async function GET(req: Request) {
         visitorTag: ev.visitorKey.startsWith("legacy:")
           ? "Legacy"
           : ev.visitorKey.slice(0, 6).toUpperCase(),
+        deviceLabel: formatDeviceLabel(ev.userAgent),
         productName: ev.productName,
         productId: ev.productId,
         targetPath: ev.targetPath,
