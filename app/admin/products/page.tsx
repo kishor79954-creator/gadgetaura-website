@@ -31,8 +31,14 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { MoreHorizontal, Plus, Search, Filter, Edit, Trash2, Eye } from "lucide-react"
+import { MoreHorizontal, Plus, Search, Filter, Edit, Trash2, Eye, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
+import { getLocalPreviewWatches, WATCHES_CATEGORY_ID, type LocalWatchSummary } from "@/lib/localPreviewWatches"
+import {
+  buildWatchUpsertPayload,
+  mergeAdminCatalogProducts,
+  resolveProductDbId,
+} from "@/lib/catalogSync"
 
 type CategoryRel = { name: string }
 type ProductRow = {
@@ -40,12 +46,15 @@ type ProductRow = {
   created_at: string
   name: string
   price: number
+  compare_at_price?: number | null
   stock: number
   status: string
   image_url: string | null
   category_id: string | null
   categories: CategoryRel | CategoryRel[] | null
   homepageslot: number | null
+  is_trending?: boolean | null
+  isSynced?: boolean
 }
 
 export default function AdminProductsPage() {
@@ -53,6 +62,10 @@ export default function AdminProductsPage() {
   const [loading, setLoading] = useState(true)
   const [products, setProducts] = useState<ProductRow[]>([])
   const [filteredProducts, setFilteredProducts] = useState<ProductRow[]>([])
+  const [unsyncedWatches, setUnsyncedWatches] = useState<LocalWatchSummary[]>([])
+  const [syncingWatches, setSyncingWatches] = useState(false)
+  const [syncProgress, setSyncProgress] = useState("")
+  const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({})
   const [error, setError] = useState<string | null>(null)
 
   // Filters
@@ -62,7 +75,50 @@ export default function AdminProductsPage() {
   // Hydration fix
   const [mounted, setMounted] = useState(false)
 
-  const load = async () => {
+  const syncWatchesToCloud = async (targets: LocalWatchSummary[], quiet = false) => {
+    if (targets.length === 0 || syncingWatches) return
+    setSyncingWatches(true)
+    try {
+      const batchSize = 40
+      let synced = 0
+      for (let i = 0; i < targets.length; i += batchSize) {
+        const chunk = targets.slice(i, i + batchSize)
+        const productPayloads = chunk
+          .map((w) => buildWatchUpsertPayload(w, WATCHES_CATEGORY_ID))
+          .filter(Boolean)
+
+        const { error: upsertErr } = await supabase
+          .from("products")
+          .upsert(productPayloads, { onConflict: "id" })
+
+        if (upsertErr) throw upsertErr
+
+        const pcPayloads = productPayloads.map((p: any) => ({
+          product_id: p.id,
+          category_id: WATCHES_CATEGORY_ID,
+        }))
+        await supabase
+          .from("product_categories")
+          .upsert(pcPayloads, { onConflict: "product_id,category_id" })
+
+        synced += chunk.length
+        setSyncProgress(`${synced}/${targets.length}`)
+      }
+      if (!quiet) {
+        toast.success(`Synced all ${targets.length} watches to cloud catalog!`)
+      }
+      await load(false)
+    } catch (err: any) {
+      if (!quiet) {
+        toast.error("Sync failed: " + (err?.message || "Please ensure you are signed in as admin"))
+      }
+    } finally {
+      setSyncingWatches(false)
+      setSyncProgress("")
+    }
+  }
+
+  const load = async (autoSyncIfNeeded = true) => {
     setError(null)
     setLoading(true)
 
@@ -73,11 +129,13 @@ export default function AdminProductsPage() {
         created_at,
         name,
         price,
+        compare_at_price,
         stock,
         status,
         image_url,
         category_id,
         homepageslot,
+        is_trending,
         product_categories(categories(name))
       `)
       .order("created_at", { ascending: false })
@@ -93,13 +151,24 @@ export default function AdminProductsPage() {
       ...p,
       categories: p.product_categories?.map((pc: any) => pc.categories) || null
     })) as unknown as ProductRow[]
-    setProducts(rows)
+
+    const { merged, unsyncedLocalWatches } = mergeAdminCatalogProducts(
+      rows,
+      getLocalPreviewWatches(WATCHES_CATEGORY_ID)
+    )
+
+    setProducts(merged as ProductRow[])
+    setUnsyncedWatches(unsyncedLocalWatches)
     setLoading(false)
+
+    if (autoSyncIfNeeded && unsyncedLocalWatches.length > 0) {
+      syncWatchesToCloud(unsyncedLocalWatches, true)
+    }
   }
 
   useEffect(() => {
     setMounted(true)
-    load()
+    load(true)
   }, [])
 
   // Filter effect
@@ -155,19 +224,36 @@ export default function AdminProductsPage() {
     if (!ok) return
 
     try {
-      // Step 1: Clear homepage slot first (separate call to avoid trigger issues)
-      await supabase.from("products").update({ homepageslot: null, is_trending: false }).eq("id", id)
+      const dbId = resolveProductDbId(id)
+      const existing = products.find((p) => p.id === id)
 
-      // Step 2: Archive the product to hide it from the storefront
-      const { error } = await supabase
-        .from("products")
-        .update({ status: 'archived' })
-        .eq("id", id)
+      if (existing && existing.isSynced === false) {
+        const payload = buildWatchUpsertPayload(id, WATCHES_CATEGORY_ID, {
+          status: "archived",
+          homepageslot: null,
+          is_trending: false,
+        })
+        if (payload) {
+          const { error: upsertErr } = await supabase
+            .from("products")
+            .upsert(payload, { onConflict: "id" })
+          if (upsertErr) throw upsertErr
+        }
+      } else {
+        // Step 1: Clear homepage slot first (separate call to avoid trigger issues)
+        await supabase.from("products").update({ homepageslot: null, is_trending: false }).eq("id", dbId)
 
-      if (error) throw error
+        // Step 2: Archive the product to hide it from the storefront
+        const { error } = await supabase
+          .from("products")
+          .update({ status: 'archived' })
+          .eq("id", dbId)
+
+        if (error) throw error
+      }
 
       toast.success("Product archived and hidden from store")
-      await load()
+      await load(false)
     } catch (err: any) {
       toast.error("Could not archive product: " + (err?.message || "Unknown error"))
     }
@@ -200,14 +286,35 @@ export default function AdminProductsPage() {
       {/* HEADER */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 md:mb-8">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">Products</h1>
-          <p className="text-sm md:text-base text-muted-foreground">Manage your product catalog and inventory.</p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">Products</h1>
+            <Badge variant="secondary" className="text-xs font-semibold">
+              {products.length} total
+            </Badge>
+          </div>
+          <p className="text-sm md:text-base text-muted-foreground">Manage your product catalog and inventory across all watches and gadgets.</p>
         </div>
-        <Button asChild className="bg-primary text-black font-medium">
-          <Link href="/admin/products/new">
-            <Plus className="w-4 h-4 mr-2" /> Add Product
-          </Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {unsyncedWatches.length > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={syncingWatches}
+              onClick={() => syncWatchesToCloud(unsyncedWatches, false)}
+              className="gap-2"
+            >
+              <RefreshCw className={`w-4 h-4 ${syncingWatches ? "animate-spin" : ""}`} />
+              {syncingWatches
+                ? `Syncing Watches (${syncProgress})...`
+                : `Sync ${unsyncedWatches.length} Watches to Cloud`}
+            </Button>
+          )}
+          <Button asChild className="bg-primary text-black font-medium">
+            <Link href="/admin/products/new">
+              <Plus className="w-4 h-4 mr-2" /> Add Product
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -270,12 +377,16 @@ export default function AdminProductsPage() {
               </Table>
             </Card>
           ) : (
-            sortedCategories.map(category => (
+            sortedCategories.map(category => {
+              const items = groupedProducts[category]
+              const isExpanded = Boolean(expandedCategories[category] || searchQuery.trim())
+              const visibleItems = isExpanded ? items : items.slice(0, 50)
+              return (
               <div key={category} className="space-y-3">
                 <h3 className="text-xl font-bold pl-1 border-l-4 border-primary tracking-tight">
                   {category}
                   <span className="text-sm font-medium text-muted-foreground ml-3">
-                    ({groupedProducts[category].length} {groupedProducts[category].length === 1 ? 'item' : 'items'})
+                    ({items.length} {items.length === 1 ? 'item' : 'items'})
                   </span>
                 </h3>
                 <Card className="min-w-fit md:min-w-0">
@@ -291,13 +402,13 @@ export default function AdminProductsPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {groupedProducts[category].map((p) => {
+                      {visibleItems.map((p) => {
                         return (
                           <TableRow key={p.id} className="group">
                             <TableCell className="hidden md:table-cell">
                               <div className="h-12 w-12 rounded-md bg-muted overflow-hidden border border-border">
                                 {p.image_url ? (
-                                  <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
+                                  <img src={p.image_url} alt={p.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                                 ) : (
                                   <div className="h-full w-full flex items-center justify-center text-muted-foreground text-xs">IMG</div>
                                 )}
@@ -347,9 +458,23 @@ export default function AdminProductsPage() {
                       })}
                     </TableBody>
                   </Table>
+                  {!isExpanded && items.length > 50 && (
+                    <div className="p-3 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
+                      <span>Showing 50 of {items.length} {category.toLowerCase()} (use Search to jump to any watch)</span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setExpandedCategories((prev) => ({ ...prev, [category]: true }))}
+                      >
+                        Show all {items.length}
+                      </Button>
+                    </div>
+                  )}
                 </Card>
               </div>
-            ))
+              )
+            })
           )}
         </TabsContent>
       </Tabs>

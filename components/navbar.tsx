@@ -27,7 +27,6 @@ import { useAuth } from "@/app/context/AuthContext"
 import { useCart } from "@/app/context/Cart-Context"
 import { useWishlist } from "@/app/context/WishlistContext"
 import { ThemeToggle } from "@/components/ui/theme-toggle"
-import { isAdminEmail } from "@/lib/constants"
 import dynamic from "next/dynamic"
 
 const SearchCommand = dynamic(
@@ -54,8 +53,6 @@ export const Navbar = memo(function Navbar() {
     { name: "Smart Gadgets", href: "/products?category=gadgets" },
     { name: "Trending Accessories", href: "/products?category=accessories" },
   ]
-
-  const isAdmin = isAdminEmail(user?.email)
 
   return (
     <nav
@@ -120,15 +117,6 @@ export const Navbar = memo(function Navbar() {
             >
               Contact
             </Link>
-
-            {isAdmin && (
-              <Link
-                href="/admin"
-                className="text-sm font-bold text-[#D4AF37] hover:underline"
-              >
-                Admin Console
-              </Link>
-            )}
           </div>
         </div>
 
@@ -329,16 +317,6 @@ export const Navbar = memo(function Navbar() {
           >
             Contact
           </Link>
-
-          {isAdmin && (
-            <Link
-              href="/admin"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block p-3 rounded-lg text-[#D4AF37] font-bold"
-            >
-              Admin Console
-            </Link>
-          )}
 
           <div className="p-3 flex items-center justify-between pointer-events-auto text-white/80">
             <span className="text-sm font-medium">Appearance</span>

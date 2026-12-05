@@ -14,6 +14,7 @@ import {
   type MovementFilter,
 } from "@/components/catalog-filters-bar"
 import { filterCatalogItems } from "@/lib/catalogFilters"
+import { mergeStorefrontCatalogProducts } from "@/lib/catalogSync"
 import {
   getLocalPreviewWatches,
   getLocalWatchBrands,
@@ -134,8 +135,7 @@ export default function CategoryProductsPage() {
 
         let productsQuery = supabase
           .from("products")
-          .select("id,name,price,compare_at_price,image_url,status,stock,variants,created_at,is_trending")
-          .eq("status", "active")
+          .select("id,name,price,compare_at_price,image_url,status,stock,variants,created_at,is_trending,category_id")
           .order("created_at", { ascending: false })
 
         if (productIds.length > 0) {
@@ -150,9 +150,12 @@ export default function CategoryProductsPage() {
         rows = res.data
       } catch {}
 
-      const localPreview =
-        cat.slug?.toLowerCase() === "watches" ? getLocalPreviewWatches(cat.id) : []
-      setProducts([...localPreview, ...(rows || [])])
+      if (cat.slug?.toLowerCase() === "watches") {
+        const localPreview = getLocalPreviewWatches(cat.id)
+        setProducts(mergeStorefrontCatalogProducts(localPreview, rows || [], cat.id))
+      } else {
+        setProducts((rows || []).filter((p: any) => p.status === "active"))
+      }
       setLoading(false)
     }
     run()

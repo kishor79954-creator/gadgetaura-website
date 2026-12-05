@@ -5,32 +5,81 @@ import { createSupabasePublicClient } from "@/lib/supabaseServer"
 import { STORE_DOMAIN, STORE_NAME } from "@/lib/constants"
 import { isInStock } from "@/lib/pricing"
 import { getLocalPreviewWatchById, getRelatedLocalWatches } from "@/lib/localWatchDetails"
+import { getLocalWatchIdByUuid, resolveProductDbId } from "@/lib/catalogSync"
 
 export const revalidate = 60
 
 async function fetchProductData(id: string) {
-  const localWatch = getLocalPreviewWatchById(id)
+  const mappedLocalId = getLocalWatchIdByUuid(id)
+  const localWatch = getLocalPreviewWatchById(id) || (mappedLocalId ? getLocalPreviewWatchById(mappedLocalId) : null)
+  const dbLookupId = resolveProductDbId(id)
+
+  let dbProduct: any = null
+  try {
+    const supabase = createSupabasePublicClient()
+    const { data } = await supabase
+      .from("products")
+      .select(`*, product_images ( image_url, sort_order )`)
+      .eq("id", dbLookupId)
+      .maybeSingle()
+    dbProduct = data
+  } catch {}
+
+  if (dbProduct && dbProduct.status !== "active") {
+    return null
+  }
+
   if (localWatch) {
+    const sortedExtra = (dbProduct?.product_images || [])
+      .sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0))
+      .map((img: any) => img.image_url)
+
+    const mergedImages = Array.from(
+      new Set([
+        ...(dbProduct?.image_url ? [dbProduct.image_url] : []),
+        ...sortedExtra,
+        ...(localWatch.allImages || []),
+      ])
+    ).filter(Boolean)
+
+    const mergedProduct = {
+      ...localWatch,
+      ...(dbProduct
+        ? {
+            name: dbProduct.name ?? localWatch.name,
+            description: dbProduct.description ?? localWatch.description,
+            price: dbProduct.price !== undefined && dbProduct.price !== null ? Number(dbProduct.price) : localWatch.price,
+            compare_at_price:
+              dbProduct.compare_at_price !== undefined
+                ? dbProduct.compare_at_price
+                : localWatch.compare_at_price,
+            stock: dbProduct.stock !== undefined && dbProduct.stock !== null ? Number(dbProduct.stock) : localWatch.stock,
+            image_url: dbProduct.image_url || localWatch.image_url,
+            is_trending:
+              dbProduct.is_trending !== undefined && dbProduct.is_trending !== null
+                ? Boolean(dbProduct.is_trending)
+                : localWatch.is_trending,
+            variants: dbProduct.variants?.length ? dbProduct.variants : localWatch.variants,
+          }
+        : {}),
+      id: localWatch.id,
+      allImages: mergedImages,
+    }
+
     const relatedProducts = getRelatedLocalWatches(localWatch, 4)
     return {
-      product: localWatch,
+      product: mergedProduct,
       category: { name: "Watches", slug: "watches" },
       relatedProducts,
     }
   }
 
-  const supabase = createSupabasePublicClient()
-
-  const { data: product, error } = await supabase
-    .from("products")
-    .select(`*, product_images ( image_url, sort_order )`)
-    .eq("id", id)
-    .single()
-
-  if (error || !product || product.status === "archived") {
+  const product = dbProduct
+  if (!product || product.status === "archived") {
     return null
   }
 
+  const supabase = createSupabasePublicClient()
   const sortedExtra = (product.product_images || [])
     .sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0))
     .map((img: any) => img.image_url)

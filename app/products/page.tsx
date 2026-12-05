@@ -13,6 +13,7 @@ import {
 } from "@/components/catalog-filters-bar"
 import { filterCatalogItems } from "@/lib/catalogFilters"
 import { normalizeStock } from "@/lib/pricing"
+import { mergeStorefrontCatalogProducts } from "@/lib/catalogSync"
 import {
   getLocalPreviewWatches,
   getLocalWatchBrands,
@@ -96,7 +97,6 @@ function CatalogContent() {
           supabase
             .from("products")
             .select("*")
-            .eq("status", "active")
             .order("created_at", { ascending: false }),
           supabase.from("product_categories").select("product_id, category_id"),
         ])
@@ -125,20 +125,12 @@ function CatalogContent() {
       const watchesCategory = resolvedCats.find(
         (c: any) => c.slug?.toLowerCase() === "watches"
       )
-      const localPreview = getLocalPreviewWatches(
-        watchesCategory?.id || WATCHES_CATEGORY_ID
+      const watchesCatId = watchesCategory?.id || WATCHES_CATEGORY_ID
+      const localPreview = getLocalPreviewWatches(watchesCatId)
+
+      setProducts(
+        mergeStorefrontCatalogProducts(localPreview, prodData || [], watchesCatId, pcMap)
       )
-
-      const dbProducts = prodData
-        ? prodData.map((p: any) => ({
-            ...p,
-            categoryIds: pcMap[p.id] || (p.category_id ? [p.category_id] : []),
-            is_trending: Boolean(p.is_trending),
-            stock: normalizeStock(p.stock),
-          }))
-        : []
-
-      setProducts([...localPreview, ...dbProducts])
       setLoading(false)
     }
 

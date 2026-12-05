@@ -32,6 +32,7 @@ type JwtWithRole = {
 function ProfileContent() {
   const [user, setUser] = useState<any>(null)
   const [userRole, setUserRole] = useState<string | null>(null)
+  const [isVerifiedAdmin, setIsVerifiedAdmin] = useState(false)
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const router = useRouter()
@@ -82,27 +83,48 @@ function ProfileContent() {
   useEffect(() => {
     const load = async () => {
       const {
-        data: { session },
-      } = await supabase.auth.getSession()
+        data: { user: verifiedUser },
+        error: userError,
+      } = await supabase.auth.getUser()
 
-      if (!session) {
+      if (userError || !verifiedUser) {
         router.replace("/auth?redirect=/profile")
         return
       }
 
-      setUser(session.user)
+      const {
+        data: { session },
+      } = await supabase.auth.getSession()
 
-      try {
-        const jwt = jwtDecode<JwtWithRole>(session.access_token)
-        setUserRole(jwt.user_role ?? null)
-      } catch {
+      setUser(verifiedUser)
+
+      if (session?.access_token) {
+        try {
+          const jwt = jwtDecode<JwtWithRole>(session.access_token)
+          setUserRole(jwt.user_role ?? null)
+        } catch {
+          setUserRole(null)
+        }
+      } else {
         setUserRole(null)
+      }
+
+      if (isAdminEmail(verifiedUser.email)) {
+        try {
+          const res = await fetch("/api/admin/session", { cache: "no-store" })
+          const adminCheck = await res.json().catch(() => ({ isAdmin: false }))
+          setIsVerifiedAdmin(Boolean(res.ok && adminCheck?.isAdmin))
+        } catch {
+          setIsVerifiedAdmin(false)
+        }
+      } else {
+        setIsVerifiedAdmin(false)
       }
 
       const { data } = await supabase
         .from("orders")
         .select("id, created_at, total_amount, status")
-        .eq("user_id", session.user.id)
+        .eq("user_id", verifiedUser.id)
         .order("created_at", { ascending: false })
 
       setOrders((data as Order[]) || [])
@@ -181,7 +203,7 @@ function ProfileContent() {
                       <span>Role</span>
                     </div>
                     <span className="font-medium capitalize">
-                      {isAdminEmail(email) ? "Admin" : userRole || "Customer"}
+                      {isVerifiedAdmin ? "Admin" : userRole || "Customer"}
                     </span>
                   </div>
                   <div className="flex items-center justify-between p-3 rounded-2xl bg-secondary/50 border border-border text-sm">
@@ -196,7 +218,7 @@ function ProfileContent() {
 
               {!isChangingPassword ? (
                 <div className="space-y-3 mt-6 w-full">
-                  {isAdminEmail(email) && (
+                  {isVerifiedAdmin && (
                     <Button
                       onClick={() => router.push("/admin")}
                       className="w-full rounded-xl h-11 font-bold shadow-lg bg-primary text-primary-foreground"

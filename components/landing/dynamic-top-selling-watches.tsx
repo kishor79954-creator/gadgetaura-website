@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabaseClient"
 import { ProductCard, type StorefrontProduct } from "@/components/product-card"
 import { getLocalPreviewWatches } from "@/lib/localPreviewWatches"
+import { getLocalWatchIdByUuid } from "@/lib/catalogSync"
 
 type TopSellingProduct = StorefrontProduct & {
   homepageslot?: number
@@ -24,7 +25,22 @@ export function DynamicTopSellingWatches() {
           .order("homepageslot", { ascending: true })
 
         if (!error && data && data.length > 0) {
-          setProducts(data)
+          const localMap = new Map(
+            getLocalPreviewWatches().map((w) => [w.id, w])
+          )
+          const enriched = data.map((p: any) => {
+            const localId = getLocalWatchIdByUuid(p.id)
+            const localMeta = localId ? localMap.get(localId) : undefined
+            return localMeta
+              ? {
+                  ...localMeta,
+                  ...p,
+                  id: localMeta.id,
+                  image_url: p.image_url || localMeta.image_url,
+                }
+              : p
+          })
+          setProducts(enriched)
         } else {
           setProducts(getLocalPreviewWatches().slice(0, 4))
         }

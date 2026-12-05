@@ -2,6 +2,7 @@ import { MetadataRoute } from "next"
 import { STORE_DOMAIN } from "@/lib/constants"
 import { createSupabasePublicClient } from "@/lib/supabaseServer"
 import { getLocalPreviewWatches } from "@/lib/localPreviewWatches"
+import { getLocalWatchUuid } from "@/lib/catalogSync"
 
 export const revalidate = 3600
 
@@ -80,14 +81,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     }))
 
-    const productUrls: MetadataRoute.Sitemap = (products || []).map((p: any) => ({
-      url: `${STORE_DOMAIN}/products/detail/${p.id}`,
-      lastModified: p.created_at ? new Date(p.created_at) : new Date(),
-      changeFrequency: "weekly",
-      priority: 0.85,
-    }))
+    const localWatches = getLocalPreviewWatches()
+    const localUuidSet = new Set(localWatches.map((w) => getLocalWatchUuid(w.id).toLowerCase()))
 
-    const localWatchUrls: MetadataRoute.Sitemap = getLocalPreviewWatches().map((w) => ({
+    const productUrls: MetadataRoute.Sitemap = (products || [])
+      .filter((p: any) => !localUuidSet.has(String(p.id).toLowerCase()))
+      .map((p: any) => ({
+        url: `${STORE_DOMAIN}/products/detail/${p.id}`,
+        lastModified: p.created_at ? new Date(p.created_at) : new Date(),
+        changeFrequency: "weekly",
+        priority: 0.85,
+      }))
+
+    const localWatchUrls: MetadataRoute.Sitemap = localWatches.map((w) => ({
       url: `${STORE_DOMAIN}/products/detail/${w.id}`,
       lastModified: w.created_at ? new Date(w.created_at) : new Date(),
       changeFrequency: "weekly",

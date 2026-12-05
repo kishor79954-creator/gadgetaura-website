@@ -288,11 +288,11 @@ export default function ProductDetailClient({
               </p>
 
               {isWatch && (
-                <div className="mt-4 rounded-2xl border border-emerald-700/25 bg-emerald-50/70 dark:bg-emerald-950/25 p-3.5 sm:p-4 space-y-2.5">
+                <div className="mt-4 rounded-xl border border-border/80 bg-stone-50/90 dark:bg-zinc-900/50 p-3.5 sm:p-4 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#064E3B] dark:text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9A7B2C] dark:text-[#D4AF37]">
                       <Tag className="w-3.5 h-3.5" />
-                      Special Watch Coupons
+                      Collector Privilege
                     </span>
                     <span className="text-xs font-semibold text-[#0F2A56] dark:text-sky-300">
                       With WATCH500: {formatINR(Math.max(1, displayPrice - 500))}
@@ -317,19 +317,19 @@ export default function ProductDetailClient({
                                 : `Coupon PAIR1500 selected — Add 2 watches to save ₹1,500 at Checkout!`
                             )
                           }}
-                          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition-all cursor-pointer ${
+                          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-left transition-all cursor-pointer ${
                             applied
                               ? "bg-[#064E3B] text-white border-[#064E3B] shadow-sm"
-                              : "bg-card hover:border-emerald-700/60 border-border text-foreground"
+                              : "bg-card hover:border-[#D4AF37]/70 border-border text-foreground"
                           }`}
                         >
                           <div>
                             <div
-                              className={`text-xs font-extrabold ${
-                                applied ? "text-[#F5DC8B]" : "text-[#064E3B] dark:text-emerald-400"
+                              className={`text-xs font-bold tracking-wide ${
+                                applied ? "text-[#F5DC8B]" : "text-foreground"
                               }`}
                             >
-                              {offer.code} • {offer.title}
+                              <span className="font-mono">{offer.code}</span> · {offer.title}
                             </div>
                             <div
                               className={`text-[10px] ${
@@ -340,10 +340,10 @@ export default function ProductDetailClient({
                             </div>
                           </div>
                           <span
-                            className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 ${
+                            className={`text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full shrink-0 ${
                               applied
-                                ? "bg-white/20 text-white inline-flex items-center gap-1"
-                                : "bg-emerald-700 text-[#F5DC8B]"
+                                ? "bg-white/15 text-white inline-flex items-center gap-1"
+                                : "border border-border bg-muted/50 text-foreground"
                             }`}
                           >
                             {applied ? (

@@ -15,10 +15,15 @@ import { ArrowLeft, Trash2, Plus, X, Upload, ChevronLeft, GripVertical } from "l
 import { ImageCropper } from "@/components/image-cropper"
 import { FilePreviewImage } from "@/components/file-preview-image"
 import { toast } from "sonner"
+import { WATCHES_CATEGORY_ID } from "@/lib/localPreviewWatches"
+import { getLocalPreviewWatchById } from "@/lib/localWatchDetails"
+import { getLocalWatchIdByUuid, resolveProductDbId } from "@/lib/catalogSync"
 
 export default function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
   // Unwrap params using React.use()
   const { id } = use(params)
+  const dbId = resolveProductDbId(id)
+  const mappedLocalId = getLocalWatchIdByUuid(id) || (getLocalPreviewWatchById(id) ? id : null)
 
   const router = useRouter()
   const [loading, setLoading] = useState(true)
@@ -31,6 +36,8 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
   const [stock, setStock] = useState("")
   const [status, setStatus] = useState("active")
   const [isTrending, setIsTrending] = useState(false)
+  const [homepageslot, setHomepageslot] = useState<number | null>(null)
+  const [fallbackImageUrl, setFallbackImageUrl] = useState("")
   const [categoryIds, setCategoryIds] = useState<string[]>([])
   const [description, setDescription] = useState("") // NOTE: Add description field if it exists in DB, otherwise ignore. Assuming it exists based on new page.
 
@@ -63,68 +70,107 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
       const { data: cats } = await supabase.from("categories").select("*").order("name")
       if (cats) setCategories(cats)
 
-      // 2. Fetch Product
-      const { data: product, error } = await supabase
+      // 2. Fetch Product (DB override first, fallback to local watch catalog)
+      const { data: product } = await supabase
         .from("products")
         .select("*")
-        .eq("id", id)
-        .single()
+        .eq("id", dbId)
+        .maybeSingle()
 
-      if (error || !product) {
+      const localWatch = mappedLocalId ? getLocalPreviewWatchById(mappedLocalId) : null
+
+      if (!product && !localWatch) {
         toast.error("Product not found")
         router.push("/admin/products")
         return
       }
 
-      setName(product.name)
-      setPrice(product.price)
-      setCompareAtPrice(product.compare_at_price || "")
-      setStock(product.stock)
-      setStatus(product.status)
-      setIsTrending(product.is_trending || false)
-      setDescription(product.description || "")
+      if (product) {
+        setName(product.name)
+        setPrice(String(product.price ?? ""))
+        setCompareAtPrice(product.compare_at_price ? String(product.compare_at_price) : "")
+        setStock(String(product.stock ?? 0))
+        setStatus(product.status || "active")
+        setIsTrending(product.is_trending || false)
+        setHomepageslot(product.homepageslot ?? null)
+        setFallbackImageUrl(product.image_url || localWatch?.image_url || "")
+        setDescription(product.description || "")
 
-      // Fetch product categories
-      const { data: pcData } = await supabase
-        .from("product_categories")
-        .select("category_id")
-        .eq("product_id", id)
+        const { data: pcData } = await supabase
+          .from("product_categories")
+          .select("category_id")
+          .eq("product_id", dbId)
 
-      if (pcData && pcData.length > 0) {
-        setCategoryIds(pcData.map((pc: any) => pc.category_id))
-      } else if (product.category_id) {
-        // Fallback to old single category relation
-        setCategoryIds([product.category_id])
-      }
+        if (pcData && pcData.length > 0) {
+          setCategoryIds(pcData.map((pc: any) => pc.category_id))
+        } else if (product.category_id) {
+          setCategoryIds([product.category_id])
+        } else if (localWatch) {
+          setCategoryIds([WATCHES_CATEGORY_ID])
+        }
 
-      // Load Variants
-      if (product.variants && Array.isArray(product.variants) && product.variants.length > 0) {
-        setHasVariants(true)
-        // Ensure each variant has a unique ID for React keys if not present (DB variants might not have 'id' if just stored as JSON, but we need it for UI)
-        // actually we should probably generate a temp ID for UI if one doesn't exist.
-        const loadedVariants = product.variants.map((v: any) => ({
-          ...v,
-          id: v.id || crypto.randomUUID(), // Ensure ID exists for UI key
-          price: v.price?.toString() || "", // Parse variant override price
-          imageFile: null
-        }))
-        setVariants(loadedVariants)
+        if (product.variants && Array.isArray(product.variants) && product.variants.length > 0) {
+          setHasVariants(true)
+          const loadedVariants = product.variants.map((v: any) => ({
+            ...v,
+            id: v.id || crypto.randomUUID(),
+            price: v.price?.toString() || "",
+            imageFile: null
+          }))
+          setVariants(loadedVariants)
+        }
+      } else if (localWatch) {
+        setName(localWatch.name)
+        setPrice(String(localWatch.price))
+        setCompareAtPrice(localWatch.compare_at_price ? String(localWatch.compare_at_price) : "")
+        setStock(String(localWatch.stock ?? 10))
+        setStatus("active")
+        setIsTrending(Boolean(localWatch.is_trending))
+        setHomepageslot(null)
+        setFallbackImageUrl(localWatch.image_url || "")
+        setDescription(localWatch.description || "")
+        setCategoryIds([WATCHES_CATEGORY_ID])
+
+        if (Array.isArray(localWatch.variants) && localWatch.variants.length > 0) {
+          setHasVariants(true)
+          setVariants(
+            localWatch.variants.map((v) => ({
+              id: crypto.randomUUID(),
+              name: v.name,
+              stock: Number(v.stock ?? 5),
+              price: v.price ? String(v.price) : "",
+              image_url: v.image_url || "",
+              imageFile: null,
+            }))
+          )
+        }
       }
 
       // 3. Fetch Extra Images
       const { data: images } = await supabase
         .from("product_images")
         .select("*")
-        .eq("product_id", id)
+        .eq("product_id", dbId)
         .order("sort_order")
 
-      if (images) setExistingImages(images)
+      if (images && images.length > 0) {
+        setExistingImages(images)
+      } else if (localWatch?.allImages?.length) {
+        setExistingImages(
+          localWatch.allImages.map((url, idx) => ({
+            id: `local-${idx}`,
+            image_url: url,
+            sort_order: idx + 1,
+            isLocalOnly: true,
+          }))
+        )
+      }
 
       setLoading(false)
     }
 
     fetchData()
-  }, [id, router])
+  }, [dbId, mappedLocalId, router])
 
   async function uploadOneImage(file: File) {
     const ext = file.name.split(".").pop() || "jpg"
@@ -172,6 +218,8 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
     setSaving(true)
 
     try {
+      const dbOnlyImages = existingImages.filter((img) => !img.isLocalOnly)
+
       // 1. Upload NEW images if any
       const newImageUrls: string[] = []
       if (newImageFiles.length > 0) {
@@ -181,12 +229,12 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
         }
 
         // Insert into product_images
-        const currentMaxSort = existingImages.length > 0
-          ? Math.max(...existingImages.map(img => img.sort_order || 0))
+        const currentMaxSort = dbOnlyImages.length > 0
+          ? Math.max(...dbOnlyImages.map(img => img.sort_order || 0))
           : 0
 
         const imagesPayload = newImageUrls.map((url, index) => ({
-          product_id: id,
+          product_id: dbId,
           image_url: url,
           sort_order: currentMaxSort + index + 1,
         }))
@@ -207,7 +255,7 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
           }
 
           finalVariants.push({
-            id: v.id, // Keep the ID
+            id: v.id,
             name: v.name,
             stock: Number(v.stock),
             price: v.price ? Number(v.price) : null,
@@ -216,49 +264,67 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
         }
       }
 
-      // DETERMINE PRIMARY IMAGE
-      let primaryImageUrl = ""
-      if (existingImages.length > 0) {
+      // DETERMINE PRIMARY IMAGE (never drop local catalog thumbnail if user only edited price/stock)
+      let primaryImageUrl = fallbackImageUrl || ""
+      if (existingImages.length > 0 && existingImages[0]?.image_url) {
         primaryImageUrl = existingImages[0].image_url
       } else if (newImageUrls.length > 0) {
         primaryImageUrl = newImageUrls[0]
-      } else if (hasVariants && finalVariants.length > 0) {
+      } else if (hasVariants && finalVariants.length > 0 && finalVariants[0].image_url) {
         primaryImageUrl = finalVariants[0].image_url
-      } else {
-        primaryImageUrl = "" // Fallback if no images
       }
 
-      // 3. Update Product Fields
-      const primaryCategoryId = categoryIds.length > 0 ? categoryIds[0] : null
+      const parsedPrice = parseFloat(price)
+      const parsedStock = parseInt(stock, 10) || 0
+
+      // 3. Upsert Product Fields (creates DB row automatically for local watches on first edit)
+      const primaryCategoryId = categoryIds.length > 0 ? categoryIds[0] : (mappedLocalId ? WATCHES_CATEGORY_ID : null)
+      const matchedCatName =
+        categories.find((c) => c.id === primaryCategoryId)?.name ||
+        (mappedLocalId ? "Watches" : null)
+
       const { error } = await supabase
         .from("products")
-        .update({
-          name,
-          price: parseFloat(price),
-          compare_at_price: compareAtPrice ? parseFloat(compareAtPrice) : null,
-          stock: parseInt(stock),
-          status,
-          category_id: primaryCategoryId,
-          description,
-          is_trending: isTrending,
-          image_url: primaryImageUrl || null,
-          variants: hasVariants ? finalVariants : null
-        })
-        .eq("id", id)
+        .upsert(
+          {
+            id: dbId,
+            name,
+            price: parsedPrice,
+            compare_at_price: compareAtPrice ? parseFloat(compareAtPrice) : null,
+            stock: parsedStock,
+            stock_count: parsedStock,
+            status,
+            category_id: primaryCategoryId,
+            category: matchedCatName,
+            description,
+            is_trending: isTrending,
+            homepageslot,
+            image_url: primaryImageUrl || null,
+            variants: hasVariants ? finalVariants : null,
+          },
+          { onConflict: "id" }
+        )
 
       if (error) throw error
 
-      // 4. Update product_categories
-      // First, delete existing
-      await supabase.from("product_categories").delete().eq("product_id", id)
+      // 4. Update product_categories cleanly using dbId
+      await supabase.from("product_categories").delete().eq("product_id", dbId)
 
-      // Insert new
-      if (categoryIds.length > 0) {
-        const pcPayload = categoryIds.map((cId) => ({
-          product_id: id,
+      const effectiveCategoryIds =
+        categoryIds.length > 0
+          ? categoryIds
+          : primaryCategoryId
+          ? [primaryCategoryId]
+          : []
+
+      if (effectiveCategoryIds.length > 0) {
+        const pcPayload = effectiveCategoryIds.map((cId) => ({
+          product_id: dbId,
           category_id: cId,
         }))
-        const { error: pcError } = await supabase.from("product_categories").insert(pcPayload)
+        const { error: pcError } = await supabase
+          .from("product_categories")
+          .upsert(pcPayload, { onConflict: "product_id,category_id" })
         if (pcError) console.error("Failed to update product categories", pcError)
       }
 
@@ -277,9 +343,9 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
     const ok = confirm("Delete this image?")
     if (!ok) return
 
-    // Delete from DB
-    await supabase.from("product_images").delete().eq("id", imageId)
-    // Update local state
+    if (!String(imageId).startsWith("local-")) {
+      await supabase.from("product_images").delete().eq("id", imageId)
+    }
     setExistingImages(prev => prev.filter(img => img.id !== imageId))
   }
 
@@ -366,10 +432,12 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
         const imgParams = item.data as any
         newExistingImages.push({ ...imgParams, sort_order: globalSortOrder })
 
-        // Update DB silently
-        await supabase.from("product_images")
-          .update({ sort_order: globalSortOrder })
-          .eq("id", imgParams.id)
+        // Update DB silently for persisted images only
+        if (!imgParams.isLocalOnly && !String(imgParams.id).startsWith("local-")) {
+          await supabase.from("product_images")
+            .update({ sort_order: globalSortOrder })
+            .eq("id", imgParams.id)
+        }
       } else {
         newNewFiles.push(item.data as File)
       }

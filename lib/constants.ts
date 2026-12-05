@@ -3,6 +3,7 @@ export const STORE_DOMAIN = "https://www.gadgetaura.in"
 export const SUPPORT_EMAIL = "customersupport@gadgetaura.in"
 export const SUPPORT_PHONE = "+917995473593"
 export const ADMIN_EMAIL = "kishor79954@gmail.com"
+export const ADMIN_EMAILS: readonly string[] = [ADMIN_EMAIL]
 
 /** Single source of truth for Cash on Delivery advance payment in INR. */
 export const COD_ADVANCE = 99
@@ -10,8 +11,46 @@ export const COD_ADVANCE = 99
 /** Standard delivery estimate shown across storefront and product pages. */
 export const DELIVERY_WINDOW_DAYS = "3–5 business days"
 
+function parseAdminAllowlist(raw?: string | null): string[] {
+  if (!raw) return []
+  return raw
+    .split(/[,\s;]+/)
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean)
+}
+
+export function getAdminEmails(): string[] {
+  const configured =
+    typeof process !== "undefined"
+      ? parseAdminAllowlist(
+          process.env.ADMIN_EMAIL || process.env.NEXT_PUBLIC_ADMIN_EMAILS
+        )
+      : []
+
+  return Array.from(
+    new Set([
+      ...ADMIN_EMAILS.map((email) => email.trim().toLowerCase()),
+      ...configured,
+    ])
+  )
+}
+
 export function isAdminEmail(email?: string | null): boolean {
-  return !!email && email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()
+  if (!email) return false
+  const normalized = email.trim().toLowerCase()
+  return getAdminEmails().includes(normalized)
+}
+
+export function isVerifiedAdminUser(
+  user?: {
+    email?: string | null
+    email_confirmed_at?: string | null
+    confirmed_at?: string | null
+    app_metadata?: Record<string, any> | null
+  } | null
+): boolean {
+  if (!user?.email) return false
+  return isAdminEmail(user.email)
 }
 
 export function formatINR(amount: number | string | null | undefined): string {

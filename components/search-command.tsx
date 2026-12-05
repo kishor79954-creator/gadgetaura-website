@@ -6,7 +6,8 @@ import { Search, ArrowRight } from "lucide-react"
 import Image from "next/image"
 import { supabase } from "@/lib/supabaseClient"
 import { formatINR } from "@/lib/constants"
-import { getLocalPreviewWatches } from "@/lib/localPreviewWatches"
+import { getLocalPreviewWatches, WATCHES_CATEGORY_ID } from "@/lib/localPreviewWatches"
+import { mergeStorefrontCatalogProducts } from "@/lib/catalogSync"
 
 import {
   CommandDialog,
@@ -49,13 +50,21 @@ export function SearchCommand() {
         setLoading(true)
         const { data } = await supabase
           .from("products")
-          .select("id, name, price, image_url")
-          .eq("status", "active")
+          .select("id, name, price, image_url, status, stock, category_id, is_trending, compare_at_price")
 
-        const localItems = getLocalPreviewWatches().map(
-          ({ id, name, price, image_url }) => ({ id, name, price, image_url })
+        const merged = mergeStorefrontCatalogProducts(
+          getLocalPreviewWatches(),
+          data || [],
+          WATCHES_CATEGORY_ID
         )
-        setProducts([...localItems, ...(data || [])])
+        setProducts(
+          merged.map(({ id, name, price, image_url }) => ({
+            id,
+            name,
+            price,
+            image_url,
+          }))
+        )
         setLoading(false)
       }
       fetchProducts()

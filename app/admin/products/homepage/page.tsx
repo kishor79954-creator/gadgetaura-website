@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatINR } from "@/lib/constants"
 import { toast } from "sonner"
+import { getLocalPreviewWatches, WATCHES_CATEGORY_ID } from "@/lib/localPreviewWatches"
+import { buildWatchUpsertPayload, mergeAdminCatalogProducts, resolveProductDbId } from "@/lib/catalogSync"
 
 type ProductRow = {
   id: string
@@ -15,6 +17,7 @@ type ProductRow = {
   price: number
   image_url: string | null
   homepageslot: number | null
+  isSynced?: boolean
 }
 
 function HomepageSlotContent() {
@@ -38,8 +41,7 @@ function HomepageSlotContent() {
 
       const { data, error } = await supabase
         .from("products")
-        .select("id,name,price,image_url,homepageslot")
-        .neq("status", "archived")
+        .select("id,name,price,image_url,homepageslot,status")
         .order("created_at", { ascending: false })
 
       if (error) {
@@ -48,7 +50,11 @@ function HomepageSlotContent() {
         return
       }
 
-      setProducts((data ?? []) as ProductRow[])
+      const { merged } = mergeAdminCatalogProducts(
+        (data ?? []) as any[],
+        getLocalPreviewWatches(WATCHES_CATEGORY_ID)
+      )
+      setProducts(merged.filter((p: any) => p.status !== "archived") as ProductRow[])
       setLoading(false)
     }
 
@@ -80,15 +86,34 @@ function HomepageSlotContent() {
       return
     }
 
-    const { error: setErr } = await supabase
-      .from("products")
-      .update({ homepageslot: slot })
-      .eq("id", productId)
+    const target = products.find((p) => p.id === productId)
+    const dbId = resolveProductDbId(productId)
 
-    if (setErr) {
-      setError(setErr.message)
-      setLoading(false)
-      return
+    if (target && target.isSynced === false) {
+      const payload = buildWatchUpsertPayload(productId, WATCHES_CATEGORY_ID, {
+        homepageslot: slot,
+      })
+      if (payload) {
+        const { error: upsertErr } = await supabase
+          .from("products")
+          .upsert(payload, { onConflict: "id" })
+        if (upsertErr) {
+          setError(upsertErr.message)
+          setLoading(false)
+          return
+        }
+      }
+    } else {
+      const { error: setErr } = await supabase
+        .from("products")
+        .update({ homepageslot: slot })
+        .eq("id", dbId)
+
+      if (setErr) {
+        setError(setErr.message)
+        setLoading(false)
+        return
+      }
     }
 
     toast.success(`Assigned product to Slot #${slot}`)

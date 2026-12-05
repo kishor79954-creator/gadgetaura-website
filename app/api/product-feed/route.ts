@@ -3,6 +3,7 @@ import { STORE_DOMAIN, STORE_NAME, escapeXml } from "@/lib/constants"
 import { isInStock } from "@/lib/pricing"
 import { createSupabasePublicClient } from "@/lib/supabaseServer"
 import { getLocalPreviewWatches } from "@/lib/localPreviewWatches"
+import { getLocalWatchIdByUuid, mergeStorefrontCatalogProducts } from "@/lib/catalogSync"
 
 export const dynamic = "force-dynamic"
 
@@ -12,32 +13,19 @@ export async function GET() {
 
     const { data: products, error } = await supabase
       .from("products")
-      .select("id, name, description, price, image_url, status, stock")
-      .eq("status", "active")
+      .select("id, name, description, price, image_url, status, stock, category_id, is_trending, compare_at_price")
 
     if (error) {
       console.error("Product feed error:", error)
       return new NextResponse("Error generating feed", { status: 500 })
     }
 
-    const dbIds = new Set((products || []).map((p) => String(p.id)))
-    const catalogWatches = getLocalPreviewWatches()
-      .filter((w) => !dbIds.has(w.id))
-      .map((w) => ({
-        id: w.id,
-        name: w.name,
-        description: w.description,
-        price: w.price,
-        image_url: w.image_url,
-        stock: w.stock,
-        brand: w.brand,
-        isWatch: true,
-      }))
-
-    const allFeedItems = [
-      ...(products || []).map((p: any) => ({ ...p, brand: STORE_NAME, isWatch: false })),
-      ...catalogWatches,
-    ]
+    const merged = mergeStorefrontCatalogProducts(getLocalPreviewWatches(), products || [])
+    const allFeedItems = merged.map((item: any) => ({
+      ...item,
+      brand: item.brand || STORE_NAME,
+      isWatch: Boolean(item.brand) || Boolean(getLocalWatchIdByUuid(item.id)),
+    }))
 
     const items = allFeedItems
       .map((p: any) => {

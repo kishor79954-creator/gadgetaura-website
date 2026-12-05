@@ -4,6 +4,7 @@ import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/sup
 import { calculatePaymentAmounts, evaluatePromoCode, normalizeStock } from "@/lib/pricing"
 import { signOrderToken } from "@/lib/orderTokens"
 import { getLocalPreviewWatchById } from "@/lib/localWatchDetails"
+import { resolveProductDbId } from "@/lib/catalogSync"
 
 export const dynamic = "force-dynamic"
 
@@ -83,7 +84,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "No valid products provided" }, { status: 400 })
     }
 
-    const dbProductIds = productIds.filter((id) => UUID_RE.test(id))
+    const resolvedPairs = productIds.map((id) => ({
+      requestedId: id,
+      dbId: resolveProductDbId(id),
+    }))
+    const dbProductIds = Array.from(new Set(resolvedPairs.map((pair) => pair.dbId)))
+
     let dbProducts: any[] = []
     if (dbProductIds.length > 0) {
       const { data: products, error: prodError } = await dbClient
@@ -100,11 +106,15 @@ export async function POST(req: Request) {
       dbProducts = products
     }
 
-    const productMap = new Map(dbProducts.map((p: any) => [String(p.id), p]))
-    for (const id of productIds) {
-      if (!UUID_RE.test(id) && !productMap.has(id)) {
-        const catalogWatch = getLocalPreviewWatchById(id)
-        if (catalogWatch) productMap.set(id, catalogWatch)
+    const dbByLowerId = new Map(dbProducts.map((p: any) => [String(p.id).toLowerCase(), p]))
+    const productMap = new Map<string, any>()
+    for (const pair of resolvedPairs) {
+      const dbRow = dbByLowerId.get(pair.dbId.toLowerCase())
+      if (dbRow) {
+        productMap.set(pair.requestedId, dbRow)
+      } else if (!UUID_RE.test(pair.requestedId)) {
+        const catalogWatch = getLocalPreviewWatchById(pair.requestedId)
+        if (catalogWatch) productMap.set(pair.requestedId, catalogWatch)
       }
     }
 
@@ -249,13 +259,17 @@ export async function POST(req: Request) {
       throw new Error(orderError?.message || "Failed to create order")
     }
 
-    const orderItemsPayload = verifiedItems.map((it) => ({
-      order_id: orderData.id,
-      product_id: UUID_RE.test(it.product_id) ? it.product_id : null,
-      product_name: it.product_name,
-      quantity: it.quantity,
-      price: it.price,
-    }))
+    const orderItemsPayload = verifiedItems.map((it) => {
+      const resolvedProd = productMap.get(it.product_id)
+      const resolvedId = resolvedProd?.id ? String(resolvedProd.id) : it.product_id
+      return {
+        order_id: orderData.id,
+        product_id: UUID_RE.test(resolvedId) ? resolvedId : null,
+        product_name: it.product_name,
+        quantity: it.quantity,
+        price: it.price,
+      }
+    })
 
     const { error: itemsError } = await dbClient.from("order_items").insert(orderItemsPayload)
     if (itemsError) {

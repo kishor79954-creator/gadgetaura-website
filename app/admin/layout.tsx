@@ -1,8 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import {
   LayoutDashboard,
   Package,
@@ -10,7 +10,10 @@ import {
   Users,
   Settings,
   Menu,
+  ShieldAlert,
 } from "lucide-react"
+import { supabase } from "@/lib/supabaseClient"
+import { isAdminEmail } from "@/lib/constants"
 import { ThemeToggle } from "@/components/ui/theme-toggle"
 import { Button } from "@/components/ui/button"
 import {
@@ -23,7 +26,63 @@ import {
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  const router = useRouter()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [authState, setAuthState] = useState<"checking" | "authorized" | "denied">("checking")
+
+  useEffect(() => {
+    let active = true
+
+    const verifyAdminAccess = async () => {
+      try {
+        const {
+          data: { user },
+          error,
+        } = await supabase.auth.getUser()
+
+        if (!active) return
+        if (error || !user) {
+          setAuthState("denied")
+          router.replace(`/auth?redirectedFrom=${encodeURIComponent(pathname || "/admin")}`)
+          return
+        }
+
+        const res = await fetch("/api/admin/session", { cache: "no-store" })
+        const data = await res.json().catch(() => ({ isAdmin: false }))
+
+        if (!active) return
+        if (!res.ok || !data?.isAdmin || !isAdminEmail(user.email)) {
+          setAuthState("denied")
+          router.replace("/")
+          return
+        }
+
+        setAuthState("authorized")
+      } catch {
+        if (!active) return
+        setAuthState("denied")
+        router.replace("/")
+      }
+    }
+
+    verifyAdminAccess()
+    return () => {
+      active = false
+    }
+  }, [pathname, router])
+
+  if (authState !== "authorized") {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-background text-foreground px-6 text-center gap-3">
+        <ShieldAlert className="w-7 h-7 text-muted-foreground animate-pulse" />
+        <p className="text-sm font-medium text-muted-foreground">
+          {authState === "checking"
+            ? "Verifying admin credentials..."
+            : "Access restricted to registered admin emails."}
+        </p>
+      </div>
+    )
+  }
 
   const navItems = [
     { icon: LayoutDashboard, label: "Overview", href: "/admin" },
